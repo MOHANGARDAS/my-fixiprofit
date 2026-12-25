@@ -442,6 +442,20 @@ interface SummaryLine {
 }
 
 const SEG_WINDOW = 200;
+/**
+ * Can this particular be a batch / godown line of the row above it?
+ * Batch codes and godown names are short and have at most two words
+ * ("MR-032", "240411", "Primary Batch", "Putway Pending", "WH-01 Bhiwandi"),
+ * while item names are long and descriptive ("147 Mirror Acrylic Sheet 8x4x1.5
+ * Acrosheen"). Without this, a subtotal that accidentally equals a neighbour's
+ * total merges two items into one.
+ */
+function isBatchCodeLike(label: string): boolean {
+  const t = label.trim();
+  if (!t) return true; // location-only line
+  const words = t.split(/\s+/).length;
+  return words <= 2 && t.length <= 20;
+}
 const CHILDLESS_PENALTY = -1000;
 
 function qtyClose(a: number, b: number): boolean {
@@ -457,11 +471,23 @@ interface Segment { head: number; children: number[] }
  * match (e.g. one batch that happens to equal the total) never wins over the
  * real, fully-explained group.
  */
-function segmentSummaryLines(lines: SummaryLine[]): Segment[] | null {
+function segmentSummaryLines(lines: SummaryLine[], childEligible: (label: string) => boolean = () => true): Segment[] | null {
   const n = lines.length;
   if (n === 0) return [];
   const prefix = new Array<number>(n + 1).fill(0);
   for (let i = 0; i < n; i++) prefix[i + 1] = prefix[i] + (lines[i].qty || 0);
+
+  // Which rows may act as a batch / location line of the row above them:
+  // an empty particular (location-only line) or a short batch code. A long
+  // item name must never be swallowed as somebody's "batch".
+  const childOk = new Array<boolean>(n).fill(false);
+  for (let i = 0; i < n; i++) {
+    const label = lines[i].label.trim();
+    childOk[i] = childEligible(label);
+  }
+  // runOf[i] = how many child-eligible rows start at i
+  const runOf = new Array<number>(n + 1).fill(0);
+  for (let i = n - 1; i >= 0; i--) runOf[i] = childOk[i] ? runOf[i + 1] + 1 : 0;
 
   const best = new Array<number>(n + 1).fill(-Infinity);
   const choice = new Array<number>(n + 1).fill(-1);
@@ -479,7 +505,8 @@ function segmentSummaryLines(lines: SummaryLine[]): Segment[] | null {
     }
 
     // Option 2: item + k breakdown rows that add up to its quantity
-    for (let k = 1; k <= SEG_WINDOW && i + k < n; k++) {
+    const maxK = Math.min(SEG_WINDOW, i + 1 < n ? runOf[i + 1] : 0, n - 1 - i);
+    for (let k = 1; k <= maxK; k++) {
       const sum = prefix[i + k + 1] - prefix[i + 1];
       if (!qtyClose(sum, line.qty)) continue;
       if (!(best[i + k + 1] > -Infinity)) continue;
@@ -653,7 +680,10 @@ export async function parseTallyFile(file: File): Promise<ParseResult> {
   let segments: Segment[] | null = null;
   let coverage = 0;
   if (summaryLines.length > 0) {
-    segments = segmentSummaryLines(summaryLines);
+    // Prefer a segmentation where batch/location lines look like batch codes or
+    // empty particulars (that is what the Tally stock summary export produces);
+    // fall back to a free segmentation for exotic files.
+    segments = segmentSummaryLines(summaryLines, isBatchCodeLike) ?? segmentSummaryLines(summaryLines);
     if (!segments) {
       segments = segmentSummaryLinesGreedy(summaryLines);
       warnings.push('File ka subtotal pattern thoda different hai - grouping best-effort ki gayi hai. Preview check karein.');
