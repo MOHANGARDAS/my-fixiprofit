@@ -129,3 +129,41 @@ async function perfTest() {
   console.log('DUP ->', res5.format, res5.items.length, 'items,', res5.batchRows, 'batches', JSON.stringify(res5.items[0]));
 }
 perfTest().catch(e => { console.error('PERF FAILED', e); process.exit(1); });
+
+// ---- regression: real file has A:B merged cells (location rows) ----
+async function mergedCellTest() {
+  const dataRows = [
+    ['Item', '', 'Quantity', 'Rate', 'Value'],
+    ['11MM MDF EXTERIOR (8x2)', '', -4, 562.6, -2250.4],
+    ['Pi', '', -4, 562.6, -2250.4],                          // merged A:B (godown in master cell)
+    ['147 Mirror Acrylic Sheet 8x4x1.5 Acrosheen', 'W1-E2-08', 71, 1255.59, 89146.89],
+    ['MR-032', 'W1-A14-07', 1, 1255.59, 1255.59],
+    ['MR-048', 'W1-A14-07', 1, 1255.59, 1255.59],
+    ['MR-061', 'W1-A27-04', 59, 1255.59, 74079.81],
+    ['MR-061', 'W1-A27-05', 10, 1255.59, 12555.9],
+    ['MN-555 ASA Deco Sheet Axion metallic TEXTURE', 'Pi', 183, 856.04, 156654.69],
+    ['2026.06', 'W1-E7-05', 14, 905.42, 12675.86],
+    ['2026.09', 'W1-B6-01', 169, 851.63, 143978.83],
+    ['4.6mm Flexi Plywood 8x4', 'W1-D9-14', 165, 795, 131175],
+    ['WH-01 Bhiwandi', '', 165, 795, 131175],                // merged A:B
+    ['Grand Total', '', 585, '', 519112.32],
+  ];
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet('Stock Summary');
+  ws.addRow([]);
+  const mergeTargets: string[] = [];
+  dataRows.forEach((r, i) => {
+    ws.addRow([r[0], r[1], r[2], r[3], r[4]]);
+    if (r[0] === '' && r[1] !== '') mergeTargets.push(`A${i + 2}:B${i + 2}`); // sheet row = i+2
+  });
+  mergeTargets.forEach(m => ws.mergeCells(m));
+  const buf = await wb.xlsx.writeBuffer();
+  const res = await parseTallyFile(new File([buf as ArrayBuffer], 'new stock.xlsx'));
+  console.log('\nMERGED XLSX ->', res.format, '| items', res.items.length, '| batches', res.batchRows, '| locations', res.locationCount);
+  const mn555 = res.items.find(i => i.name.startsWith('MN-555'));
+  console.log('MN-555 found:', !!mn555, mn555 ? `${mn555.name} qty=${mn555.qty} batches=${mn555.batches?.length}` : '');
+  console.log('items:', res.items.map(i => `${i.name}(${i.batches?.length ?? 0})`).join(' | '));
+  const ok = res.format === 'stock-summary' && res.items.length === 4 && !!mn555 && res.items.every(i => (i.batches?.length ?? 0) > 0);
+  console.log('MERGED TEST:', ok ? 'PASS' : 'FAIL');
+}
+mergedCellTest().catch(e => { console.error('MERGED FAILED', e); process.exit(1); });

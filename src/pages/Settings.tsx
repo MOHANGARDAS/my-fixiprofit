@@ -285,7 +285,7 @@ export function Settings() {
       </div>
 
       {/* App info */}
-      <p className="text-center text-[10px] text-dark-600">StockVerify v2.0 · Inventory & Physical Stock Verification</p>
+      <p className="text-center text-[10px] text-dark-600">Stock Verify v2.0 · Inventory & Physical Stock Verification</p>
     </motion.div>
   );
 }

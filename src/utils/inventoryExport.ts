@@ -30,7 +30,7 @@ function fmtDateTime(dateStr: unknown): string {
 export async function generateJSON(): Promise<string> {
   const data = await exportAllData();
   return JSON.stringify({
-    app: 'StockVerify',
+    app: 'Stock Verify',
     version: 1,
     exportedAt: new Date().toISOString(),
     ...data,
@@ -77,7 +77,7 @@ export async function generateExcel(data?: { items: Item[]; adjustments: StockAd
   }
 
   const workbook = new ExcelJS.Workbook();
-  workbook.creator = 'StockVerify';
+  workbook.creator = 'Stock Verify';
   workbook.created = new Date();
 
   // ----- Sheet 1: Stock Items -----
@@ -85,7 +85,7 @@ export async function generateExcel(data?: { items: Item[]; adjustments: StockAd
 
   ws.mergeCells('A1:H1');
   const title = ws.getCell('A1');
-  title.value = 'StockVerify - Stock Master';
+  title.value = 'Stock Verify - Stock Master';
   title.font = { size: 16, bold: true, color: { argb: 'FFFFFFFF' } };
   title.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F172A' } };
   title.alignment = { horizontal: 'center', vertical: 'middle' };
@@ -137,7 +137,7 @@ export async function generateExcel(data?: { items: Item[]; adjustments: StockAd
 
   ws2.mergeCells('A1:G1');
   const t2 = ws2.getCell('A1');
-  t2.value = 'StockVerify - Stock Adjustment Log';
+  t2.value = 'Stock Verify - Stock Adjustment Log';
   t2.font = { size: 14, bold: true, color: { argb: 'FFFFFFFF' } };
   t2.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F172A' } };
   t2.alignment = { horizontal: 'center', vertical: 'middle' };

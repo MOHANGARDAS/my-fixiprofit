@@ -25,7 +25,7 @@ export function Sidebar() {
             <PackageCheck size={18} className="text-white" />
           </div>
           <div>
-            <span className="text-sm font-bold text-white">StockVerify</span>
+            <span className="text-sm font-bold text-white">Stock Verify</span>
             <p className="text-[10px] text-dark-500">Inventory & Stock Audit</p>
           </div>
         </div>
@@ -55,7 +55,7 @@ export function Sidebar() {
 
       {/* Footer */}
       <div className="px-5 pt-4 border-t border-dark-700/50">
-        <p className="text-[10px] text-dark-600">StockVerify v2.0.0</p>
+        <p className="text-[10px] text-dark-600">Stock Verify v2.0.0</p>
         <p className="text-[10px] text-dark-600">Tally + Physical Verification</p>
       </div>
     </aside>

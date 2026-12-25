@@ -179,7 +179,7 @@ export function BackupProvider({ children }: { children: ReactNode }) {
     try {
       const { saveAs } = await import('file-saver');
       const result = await generateExcelOnDemand();
-      if (result) { saveAs(result.blob, 'StockVerify.xlsx'); setExcelFile({ name: 'StockVerify.xlsx', generatedAt: result.generatedAt }); }
+      if (result) { saveAs(result.blob, 'Stock Verify.xlsx'); setExcelFile({ name: 'Stock Verify.xlsx', generatedAt: result.generatedAt }); }
     } finally { setIsSyncing(false); }
   }, []);
 
@@ -188,7 +188,7 @@ export function BackupProvider({ children }: { children: ReactNode }) {
     try {
       const { saveAs } = await import('file-saver');
       const { generateCSV } = await import('@/utils/inventoryExport');
-      saveAs(new Blob(['\uFEFF' + (await generateCSV()).replace(/^\uFEFF/, '')], { type: 'text/csv' }), 'StockVerify.csv');
+      saveAs(new Blob(['\uFEFF' + (await generateCSV()).replace(/^\uFEFF/, '')], { type: 'text/csv' }), 'Stock Verify.csv');
     } finally { setIsSyncing(false); }
   }, []);
 
@@ -197,7 +197,7 @@ export function BackupProvider({ children }: { children: ReactNode }) {
     try {
       const { saveAs } = await import('file-saver');
       const { generateJSON } = await import('@/utils/inventoryExport');
-      saveAs(new Blob([await generateJSON()], { type: 'application/json' }), 'StockVerify.json');
+      saveAs(new Blob([await generateJSON()], { type: 'application/json' }), 'Stock Verify.json');
     } finally { setIsSyncing(false); }
   }, []);
 
