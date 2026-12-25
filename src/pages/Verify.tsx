@@ -12,11 +12,6 @@ import type { Item } from '@/types';
 
 const MAX_ROWS = 60;
 
-/** all batch lines of an item add up to this (0 when there are none) */
-function totalOrZero(g: { rows: unknown[]; totalQty: number }): number {
-  return g.rows.length > 0 ? g.totalQty : 0;
-}
-
 interface BatchRow {
   batch: string;
   location: string;
@@ -368,7 +363,8 @@ export function Verify() {
 
             const isOpen = expanded.has(g.itemId);
             const visibleRows = isOpen ? (showAllRows ? g.rows : g.rows.slice(0, MAX_ROWS)) : g.rows.slice(0, 4);
-            const partialMatch = g.matchedQty !== totalOrZero(g);
+            const hasMatchedRows = g.rows.some(r => r.matched);
+            const partialMatch = hasMatchedRows && g.matchedQty !== g.totalQty;
 
             return (
               <div key={g.itemId} className="card !p-0 overflow-hidden">
