@@ -75,19 +75,19 @@ export function CountReview() {
       <div className="grid grid-cols-4 gap-2">
         <div className="stat-card !p-3 text-center">
           <p className="text-lg font-bold text-white">{session.countedItems}/{session.totalItems}</p>
-          <p className="text-[9px] text-dark-400">Counted</p>
+          <p className="text-[10px] text-dark-400">Counted</p>
         </div>
         <div className="stat-card !p-3 text-center">
           <p className="text-lg font-bold text-primary-400">{session.matchedItems}</p>
-          <p className="text-[9px] text-dark-400">Matched</p>
+          <p className="text-[10px] text-dark-400">Matched</p>
         </div>
         <div className="stat-card !p-3 text-center">
           <p className="text-lg font-bold text-red-400">{session.shortageItems}</p>
-          <p className="text-[9px] text-dark-400">Shortage</p>
+          <p className="text-[10px] text-dark-400">Shortage</p>
         </div>
         <div className="stat-card !p-3 text-center">
-          <p className="text-lg font-bold text-blue-400">{session.excessItems}</p>
-          <p className="text-[9px] text-dark-400">Excess</p>
+          <p className="text-lg font-bold text-sky-300">{session.excessItems}</p>
+          <p className="text-[10px] text-dark-400">Excess</p>
         </div>
       </div>
 
@@ -107,7 +107,7 @@ export function CountReview() {
       {!doneInfo && !isCancelled && (
         <div className="space-y-2">
           <div className="flex items-center justify-between px-1">
-            <h3 className="text-xs font-semibold text-dark-400 uppercase tracking-wide">
+            <h3 className="label-xs">
               {showAll ? `All Entries (${entries.length})` : `Differences (${diffs.length})`}
             </h3>
             {diffs.length > 0 && diffs.length < entries.length && (
@@ -127,8 +127,8 @@ export function CountReview() {
             const diff = e.diffQty;
             return (
               <div key={e.id} className="card !py-3 flex items-center gap-3">
-                <div className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 ${diff === 0 ? 'bg-primary-500/10' : diff < 0 ? 'bg-red-500/10' : 'bg-blue-500/10'}`}>
-                  {diff === 0 ? <Check size={14} className="text-primary-400" /> : diff < 0 ? <Minus size={14} className="text-red-400" /> : <Plus size={14} className="text-blue-400" />}
+                <div className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 ${diff === 0 ? 'bg-primary-500/10' : diff < 0 ? 'bg-red-500/10' : 'bg-sky-500/10'}`}>
+                  {diff === 0 ? <Check size={14} className="text-primary-400" /> : diff < 0 ? <Minus size={14} className="text-red-400" /> : <Plus size={14} className="text-sky-300" />}
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="text-sm text-white truncate">{e.itemName}</p>
@@ -136,7 +136,7 @@ export function CountReview() {
                     system {formatQty(e.systemQty)} → counted {formatQty(e.countedQty)} {e.unit || ''}
                   </p>
                 </div>
-                <span className={`text-sm font-bold flex-shrink-0 ${diff === 0 ? 'text-primary-400' : diff < 0 ? 'text-red-400' : 'text-blue-400'}`}>
+                <span className={`text-sm font-bold flex-shrink-0 ${diff === 0 ? 'text-primary-400' : diff < 0 ? 'text-red-400' : 'text-sky-300'}`}>
                   {diff > 0 ? '+' : ''}{formatQty(diff)}
                 </span>
               </div>
@@ -166,8 +166,8 @@ export function CountReview() {
             </button>
           )}
           {confirmStep === 1 && (
-            <div className="card border-orange-500/30 bg-orange-500/5 space-y-2">
-              <p className="text-xs text-orange-400">
+            <div className="card border-amber-500/30 bg-amber-500/5 space-y-2">
+              <p className="text-xs text-amber-300">
                 <strong>{diffs.length} items</strong> ki system qty physical count ke hisaab se set hogi.
                 Yeh undo nahi hota (par History me pura log rahega). Continue?
               </p>

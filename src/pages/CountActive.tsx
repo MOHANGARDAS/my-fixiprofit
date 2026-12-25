@@ -156,7 +156,7 @@ export function CountActive() {
             <button
               key={item.id}
               onClick={() => openCountSheet(item)}
-              className="card w-full text-left flex items-center gap-3 hover:bg-dark-700/50 transition-colors !py-3"
+              className="card w-full text-left flex items-center gap-3 card-hover !py-3"
             >
               <div className="w-8 h-8 rounded-lg bg-dark-700 flex items-center justify-center flex-shrink-0">
                 <Package size={14} className="text-dark-400" />
@@ -191,16 +191,16 @@ export function CountActive() {
               <button
                 key={e.id}
                 onClick={() => openCountSheet({ id: e.itemId, name: e.itemName, unit: e.unit, systemQty: e.systemQty })}
-                className="card w-full text-left flex items-center gap-3 hover:bg-dark-700/50 transition-colors !py-3"
+                className="card w-full text-left flex items-center gap-3 card-hover !py-3"
               >
-                <div className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 ${diff === 0 ? 'bg-primary-500/10' : diff < 0 ? 'bg-red-500/10' : 'bg-blue-500/10'}`}>
-                  {diff === 0 ? <Check size={14} className="text-primary-400" /> : <AlertTriangle size={14} className={diff < 0 ? 'text-red-400' : 'text-blue-400'} />}
+                <div className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 ${diff === 0 ? 'bg-primary-500/10' : diff < 0 ? 'bg-red-500/10' : 'bg-sky-500/10'}`}>
+                  {diff === 0 ? <Check size={14} className="text-primary-400" /> : <AlertTriangle size={14} className={diff < 0 ? 'text-red-400' : 'text-sky-300'} />}
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="text-sm text-white truncate">{e.itemName}</p>
                   <p className="text-[10px] text-dark-500">system {formatQty(e.systemQty)} → counted {formatQty(e.countedQty)}</p>
                 </div>
-                <span className={`text-xs font-bold flex-shrink-0 ${diff === 0 ? 'text-primary-400' : diff < 0 ? 'text-red-400' : 'text-blue-400'}`}>
+                <span className={`text-xs font-bold flex-shrink-0 ${diff === 0 ? 'text-primary-400' : diff < 0 ? 'text-red-400' : 'text-sky-300'}`}>
                   {diff > 0 ? '+' : ''}{formatQty(diff)}
                 </span>
               </button>
@@ -252,7 +252,7 @@ export function CountActive() {
                 />
               </div>
               {parseFloat(qtyInput) !== selected.systemQty && Number.isFinite(parseFloat(qtyInput)) && (
-                <div className={`p-2.5 rounded-xl border text-center text-xs font-medium ${parseFloat(qtyInput) < selected.systemQty ? 'bg-red-500/10 border-red-500/20 text-red-400' : 'bg-blue-500/10 border-blue-500/20 text-blue-400'}`}>
+                <div className={`p-2.5 rounded-xl border text-center text-xs font-medium ${parseFloat(qtyInput) < selected.systemQty ? 'bg-red-500/10 border-red-500/20 text-red-400' : 'bg-sky-500/10 border-sky-500/20 text-sky-300'}`}>
                   Difference: {parseFloat(qtyInput) - selected.systemQty > 0 ? '+' : ''}{formatQty(parseFloat(qtyInput) - selected.systemQty)} {selected.unit || ''}
                 </div>
               )}

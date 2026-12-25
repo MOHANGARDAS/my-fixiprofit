@@ -1,8 +1,8 @@
-import { useLocation } from 'react-router-dom';
-import { PackageCheck } from 'lucide-react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { PackageCheck, Settings2 } from 'lucide-react';
 
 export function pageTitle(pathname: string): string {
-  if (pathname === '/') return 'Stock Verify';
+  if (pathname === '/') return 'Overview';
   if (pathname === '/items') return 'Stock Items';
   if (pathname === '/items/new') return 'Add Item';
   if (pathname.startsWith('/items/')) return 'Edit Item';
@@ -10,29 +10,54 @@ export function pageTitle(pathname: string): string {
   if (pathname === '/count') return 'Count Sessions';
   if (pathname.match(/^\/count\/\d+\/review$/)) return 'Review & Adjust';
   if (pathname.startsWith('/count/')) return 'Physical Count';
-  if (pathname === '/verify') return 'Physical Stock Verification';
+  if (pathname === '/verify') return 'Physical Verification';
   if (pathname === '/history') return 'History';
   if (pathname === '/settings') return 'Settings';
   return 'Stock Verify';
 }
 
+function pageSubtitle(pathname: string): string {
+  if (pathname === '/') return 'Aaj ka stock snapshot';
+  if (pathname === '/import') return 'Excel / CSV · batch + godown wise';
+  if (pathname === '/verify') return 'Code search karein — batch-wise + total';
+  if (pathname === '/items') return 'Master list aur stock value';
+  if (pathname === '/history') return 'Import aur count activity';
+  return '';
+}
+
 export function Header() {
   const location = useLocation();
+  const navigate = useNavigate();
   const title = pageTitle(location.pathname);
+  const subtitle = pageSubtitle(location.pathname);
 
   return (
-    <header className="sticky top-0 z-40 bg-dark-900/95 backdrop-blur-lg border-b border-dark-700">
-      <div className="flex items-center justify-between px-4 lg:px-6 py-3">
-        <div className="flex items-center gap-3">
-          {location.pathname === '/' && (
-            <div className="w-9 h-9 bg-primary-500 rounded-xl flex items-center justify-center shadow-lg shadow-primary-500/20 lg:hidden">
-              <PackageCheck size={18} className="text-white" />
-            </div>
-          )}
-          <h1 className="text-lg font-bold text-white">{title}</h1>
+    <header className="sticky top-0 z-40 glass border-b border-dark-700/70">
+      <div className="flex items-center justify-between gap-3 px-4 lg:px-8 h-14">
+        <div className="flex items-center gap-2.5 min-w-0">
+          {/* Brand mark only on mobile header (sidebar carries it on desktop) */}
+          <div className="lg:hidden w-8 h-8 rounded-lg grid place-items-center bg-gradient-to-b from-primary-400 to-primary-600 shadow-glow shrink-0">
+            <PackageCheck size={17} className="text-white" strokeWidth={2.4} />
+          </div>
+          <div className="min-w-0">
+            <h1 className="text-[15px] lg:text-lg font-bold text-white leading-tight truncate tracking-[-0.01em]">
+              {title}
+            </h1>
+            {subtitle && (
+              <p className="hidden sm:block text-2xs text-dark-500 truncate">{subtitle}</p>
+            )}
+          </div>
         </div>
-        <div className="text-xs text-dark-400 font-medium lg:hidden">
-          Stock Verify
+
+        <div className="flex items-center gap-2">
+          <span className="hidden lg:inline-flex chip chip-accent">v2.0</span>
+          <button
+            onClick={() => navigate('/settings')}
+            aria-label="Settings"
+            className="btn-icon"
+          >
+            <Settings2 size={17} />
+          </button>
         </div>
       </div>
     </header>
