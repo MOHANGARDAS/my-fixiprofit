@@ -167,3 +167,52 @@ async function mergedCellTest() {
   console.log('MERGED TEST:', ok ? 'PASS' : 'FAIL');
 }
 mergedCellTest().catch(e => { console.error('MERGED FAILED', e); process.exit(1); });
+
+/**
+ * Large "real sheet" shape: item total row followed by batch rows whose sum is
+ * the total, plus godown rows. A subtotal that accidentally equals a
+ * neighbouring line must never merge two items into one.
+ */
+async function neighbourMergeTest() {
+  const godowns = ['Pi', 'WH-01 Bhiwandi', 'W1-D27-03', 'W2-A3-02', 'Putway Pending'];
+  const batches = ['MR-032', 'MR-061', '240411', 'No Batch-D', 'Primary Batch', 'A-264104', '2026.06', 'PRIMARY', 'A-26590203'];
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet('Stock Summary');
+  ws.addRow(['Particulars', '', 'Quantity', 'Rate', 'Value']);
+  let expected = 0;
+  const items = 300;
+  for (let i = 0; i < items; i++) {
+    const name = `ITEM-${i} Sheet ${i % 7}mm ${i % 3 === 0 ? 'Axion metallic TEXTURE' : 'Acrosheen'}`;
+    const n = 1 + (i % 4);
+    const qs: number[] = [];
+    for (let b = 0; b < n; b++) qs.push(((i * 7 + b * 13) % 97) - 20);
+    const total = qs.reduce((s, q) => s + q, 0);
+    expected += total;
+    ws.addRow([name, i % 2 === 0 ? godowns[i % godowns.length] : '', total, 1000 + i, null]);
+    if (i % 4 === 0) {
+      ws.addRow(['', godowns[i % godowns.length], total, 1000 + i, null]); // whole qty in one godown
+      continue;
+    }
+    for (let b = 0; b < n; b++) {
+      ws.addRow([batches[(i + b) % batches.length], godowns[(i + b) % godowns.length], qs[b], 100 + b, qs[b] * (100 + b)]);
+    }
+  }
+  ws.addRow(['Grand Total', '', expected, null, null]);
+
+  const buf = await wb.xlsx.writeBuffer();
+  const res = await parseTallyFile(new File([buf as ArrayBuffer], 'real-shape.xlsx'));
+  const totalQty = res.items.reduce((s, it) => s + it.qty, 0);
+  const bogus = res.items.filter(it => !/^ITEM-/.test(it.name));
+  const maxBatches = res.items.reduce((m, it) => Math.max(m, it.batches?.length ?? 0), 0);
+  console.log('\nREAL SHAPE ->', res.format, '| items', res.items.length, '/', items, '| max batches/item', maxBatches, '| qty', totalQty, 'vs', expected);
+  const ok =
+    res.format === 'stock-summary' &&
+    res.items.length === items &&
+    Math.abs(totalQty - expected) < 0.01 &&
+    bogus.length === 0 &&
+    maxBatches <= 4 &&
+    res.items.every(it => (it.batches?.length ?? 0) > 0);
+  if (!ok) console.log('bogus names:', bogus.map(b => b.name).slice(0, 5));
+  console.log('REAL SHAPE TEST:', ok ? 'PASS' : 'FAIL');
+}
+neighbourMergeTest().catch(e => { console.error('REAL SHAPE FAILED', e); process.exit(1); });
