@@ -1,9 +1,10 @@
-import { useRef, useState } from 'react';
+import { Fragment, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
   Upload, FileSpreadsheet, CheckCircle2, AlertTriangle, ArrowRight,
   RefreshCw, ArrowLeft, Replace, GitMerge, CloudDownload, Cloud,
+  ChevronDown, MapPin, Barcode, Layers,
 } from 'lucide-react';
 import { parseTallyFile, type ParseResult } from '@/utils/tallyParser';
 import { importService } from '@/database/db';
@@ -29,6 +30,7 @@ export function TallyImport() {
   const [importError, setImportError] = useState('');
   const [doneInfo, setDoneInfo] = useState<{ itemCount: number; newItems?: number; updatedItems?: number } | null>(null);
   const [showAllPreview, setShowAllPreview] = useState(false);
+  const [openPreviewItems, setOpenPreviewItems] = useState<Set<number>>(new Set());
   const [dragOver, setDragOver] = useState(false);
 
   // Google Drive master inventory
@@ -130,9 +132,22 @@ export function TallyImport() {
     setDoneInfo(null);
     setImportError('');
     setShowAllPreview(false);
+    setOpenPreviewItems(new Set());
   };
 
   const previewItems = result ? (showAllPreview ? result.items : result.items.slice(0, 20)) : [];
+
+  const togglePreviewItem = (idx: number) => {
+    setOpenPreviewItems(prev => {
+      const next = new Set(prev);
+      if (next.has(idx)) next.delete(idx); else next.add(idx);
+      return next;
+    });
+  };
+
+  const previewTotalQty = result ? result.items.reduce((s, i) => s + i.qty, 0) : 0;
+  const previewBatchRows = result ? result.batchRows ?? 0 : 0;
+  const previewLocations = result ? result.locationCount ?? 0 : 0;
 
   return (
     <motion.div
@@ -225,7 +240,7 @@ export function TallyImport() {
               </div>
               <div>
                 <h3 className="text-sm font-semibold text-white">Ya File Upload Karein</h3>
-                <p className="text-xs text-dark-400">Tally Stock Summary export (Excel / CSV)</p>
+                <p className="text-xs text-dark-400">Stock Summary (batch + location wise) Excel / CSV</p>
               </div>
             </div>
 
@@ -290,8 +305,9 @@ export function TallyImport() {
               <div className="min-w-0">
                 <p className="text-sm font-semibold text-white truncate">{file?.name}</p>
                 <p className="text-xs text-primary-400 font-medium">
-                  {result.items.length} items parse hue
-                  {result.headerRow < 0 ? ' (auto-detect)' : ' (header mila)'}
+                  {result.items.length} items
+                  {previewBatchRows > 0 && ` · ${previewBatchRows} batch/location rows`}
+                  {result.headerRow < 0 ? ' (auto-detect)' : ''}
                 </p>
               </div>
               <button onClick={reset} className="btn-secondary text-xs py-2 px-3">Change File</button>
@@ -308,6 +324,31 @@ export function TallyImport() {
               </div>
             )}
 
+            {/* what was found */}
+            <div className="grid grid-cols-3 gap-2">
+              <div className="bg-dark-800/70 border border-dark-700 rounded-xl px-2 py-2 text-center">
+                <p className="text-sm font-bold text-white">{result.items.length}</p>
+                <p className="text-[9px] text-dark-400">Items</p>
+              </div>
+              <div className="bg-dark-800/70 border border-dark-700 rounded-xl px-2 py-2 text-center">
+                <p className="text-sm font-bold text-white">{previewBatchRows}</p>
+                <p className="text-[9px] text-dark-400">Batch / codes</p>
+              </div>
+              <div className="bg-dark-800/70 border border-dark-700 rounded-xl px-2 py-2 text-center">
+                <p className="text-sm font-bold text-white">{previewLocations}</p>
+                <p className="text-[9px] text-dark-400">Locations</p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 px-1">
+              <Layers size={12} className="text-primary-400 flex-shrink-0" />
+              <p className="text-[10px] text-dark-400">
+                Total qty {formatQty(previewTotalQty)}
+                {result.sheetName ? ` · sheet: ${result.sheetName}` : ''}
+                {previewBatchRows > 0 ? ' · item tap karke batch/location dekhein' : ''}
+              </p>
+            </div>
+
             <div className="bg-dark-900/60 border border-dark-700 rounded-xl overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="w-full text-xs">
@@ -320,14 +361,56 @@ export function TallyImport() {
                     </tr>
                   </thead>
                   <tbody>
-                    {previewItems.map((p, i) => (
-                      <tr key={i} className={i % 2 === 0 ? 'bg-dark-900/40' : ''}>
-                        <td className="px-3 py-1.5 text-dark-200 max-w-[220px] truncate">{p.name}</td>
-                        <td className="px-3 py-1.5 text-right text-white font-medium">{formatQty(p.qty)}</td>
-                        <td className="px-3 py-1.5 text-dark-400">{p.unit || '—'}</td>
-                        <td className="px-3 py-1.5 text-right text-dark-400">{p.rate != null ? `₹${p.rate}` : '—'}</td>
-                      </tr>
-                    ))}
+                    {previewItems.map((p, i) => {
+                      const batchList = p.batches ?? [];
+                      const isOpen = openPreviewItems.has(i);
+                      return (
+                        <Fragment key={i}>
+                          <tr
+                            className={`${i % 2 === 0 ? 'bg-dark-900/40' : ''} ${batchList.length > 0 ? 'cursor-pointer' : ''}`}
+                            onClick={() => batchList.length > 0 && togglePreviewItem(i)}
+                          >
+                            <td className="px-3 py-1.5 text-dark-200 max-w-[220px] truncate">
+                              <span className="flex items-center gap-1">
+                                {batchList.length > 0 && (
+                                  <ChevronDown size={11} className={`text-dark-500 flex-shrink-0 transition-transform ${isOpen ? '' : '-rotate-90'}`} />
+                                )}
+                                <span className="truncate">{p.name}</span>
+                                {batchList.length > 0 && (
+                                  <span className="text-[9px] text-primary-400 flex-shrink-0">({batchList.length})</span>
+                                )}
+                              </span>
+                            </td>
+                            <td className="px-3 py-1.5 text-right text-white font-medium">{formatQty(p.qty)}</td>
+                            <td className="px-3 py-1.5 text-dark-400">{p.unit || '—'}</td>
+                            <td className="px-3 py-1.5 text-right text-dark-400">{p.rate != null ? `₹${p.rate}` : '—'}</td>
+                          </tr>
+                          {isOpen && batchList.map((b, bi) => (
+                            <tr key={`b${bi}`} className="bg-dark-800/60">
+                              <td className="px-3 py-1 pl-8 text-[10px] text-dark-300" colSpan={2}>
+                                <span className="flex items-center gap-1.5">
+                                  <Barcode size={9} className={b.batch ? 'text-dark-500' : 'text-dark-600'} />
+                                  <span className={b.batch ? 'text-dark-200' : 'text-dark-500 italic'}>{b.batch || '(no batch)'}</span>
+                                  <span className="flex items-center gap-0.5 text-dark-500">
+                                    <MapPin size={8} /> {b.location || '—'}
+                                  </span>
+                                </span>
+                              </td>
+                              <td className="px-3 py-1 text-[10px] text-dark-400 text-right">{formatQty(b.qty)}</td>
+                              <td className="px-3 py-1 text-[10px] text-dark-500 text-right">{b.rate != null ? `₹${b.rate}` : '—'}</td>
+                            </tr>
+                          ))}
+                        </Fragment>
+                      );
+                    })}
+                    <tr className="bg-dark-800">
+                      <td className="px-3 py-2 text-[11px] font-semibold text-white">Total ({result.items.length} items)</td>
+                      <td className="px-3 py-2 text-right text-[11px] font-bold text-primary-400">{formatQty(previewTotalQty)}</td>
+                      <td className="px-3 py-2" />
+                      <td className="px-3 py-2 text-right text-[10px] text-dark-400">
+                        {previewBatchRows > 0 ? `${previewBatchRows} rows` : ''}
+                      </td>
+                    </tr>
                   </tbody>
                 </table>
               </div>
@@ -401,6 +484,7 @@ export function TallyImport() {
               {doneInfo.itemCount} items imported
               {doneInfo.newItems != null && ` · ${doneInfo.newItems} new`}
               {doneInfo.updatedItems != null && ` · ${doneInfo.updatedItems} updated`}
+              {previewBatchRows > 0 && ` · ${previewBatchRows} batch/location rows`}
             </p>
             <p className="text-[10px] text-dark-500">{formatDateTime(new Date().toISOString())}</p>
           </div>

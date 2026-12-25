@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
   Search, ScanSearch, X, MapPin, Barcode, Package, ClipboardCheck,
-  Upload, Info, ChevronRight,
+  Upload, Info, ChevronRight, Sigma,
 } from 'lucide-react';
 import { useAllBatches, useItems, useStats } from '@/hooks/useStock';
 import { nameKeyOf } from '@/database/db';
@@ -26,9 +26,15 @@ interface BatchRow {
 interface ItemGroup {
   itemId: number;
   itemName: string;
+  /** Tally book stock of the whole item (item total row) */
   bookQty: number;
   rows: BatchRow[];
+  /** sum of all batch/location lines of this item */
   totalQty: number;
+  /** sum of the lines that actually matched the query */
+  matchedQty: number;
+  /** stock value of the lines */
+  value: number;
 }
 
 interface LocationGroup {
@@ -57,7 +63,7 @@ export function Verify() {
     return m;
   }, [items]);
 
-  // ---------- search ----------
+  // ---------- search: every item that matches, with ALL its batch lines ----------
   const itemGroups: ItemGroup[] = useMemo(() => {
     if (!hasQuery) return [];
     const byItem = new Map<number, BatchRow[]>();
@@ -73,32 +79,50 @@ export function Verify() {
       });
       byItem.set(b.itemId, rows);
     }
+    // item name match even when it has no batch rows (or plain imports)
+    for (const it of items) {
+      if (it.id == null || byItem.has(it.id)) continue;
+      if (!it.nameKey.includes(q)) continue;
+      byItem.set(it.id, []);
+    }
+
     const groups: ItemGroup[] = [];
     for (const [itemId, rows] of byItem) {
       const item = itemMap.get(itemId);
-      const sorted = rows.sort((a, b) => a.batch.localeCompare(b.batch) || a.location.localeCompare(b.location));
+      const sorted = [...rows].sort(
+        (a, b) => a.batch.localeCompare(b.batch) || a.location.localeCompare(b.location)
+      );
+      const totalQty = sorted.reduce((s, r) => s + r.qty, 0);
       groups.push({
         itemId,
         itemName: item?.name ?? rows[0].itemName,
-        bookQty: item?.systemQty ?? sorted.reduce((s, r) => s + r.qty, 0),
+        bookQty: item?.systemQty ?? totalQty,
         rows: sorted,
-        totalQty: sorted.reduce((s, r) => s + r.qty, 0),
+        totalQty,
+        matchedQty: sorted.filter(r => r.matched).reduce((s, r) => s + r.qty, 0),
+        value: sorted.reduce((s, r) => s + (r.value ?? 0), 0),
       });
     }
-    // items whose a matching batch row matched first rank higher
+    // items where the searched code itself matched rank first
     return groups.sort((a, b) => {
       const am = a.rows.some(r => r.matched) ? 0 : 1;
       const bm = b.rows.some(r => r.matched) ? 0 : 1;
       if (am !== bm) return am - bm;
       return a.itemName.localeCompare(b.itemName);
     });
-  }, [batches, q, hasQuery, itemMap]);
+  }, [batches, q, hasQuery, itemMap, items]);
 
-  // Items with NO batch rows (plain CSV import) - name matches still useful
-  const itemOnlyMatches: Item[] = useMemo(() => {
-    if (!hasQuery || hasBatchData) return [];
-    return items.filter(i => i.nameKey.includes(q)).slice(0, MAX_ROWS);
-  }, [items, q, hasQuery, hasBatchData]);
+  /** Totals of everything that matched the query */
+  const resultTotals = useMemo(() => {
+    let qty = 0, value = 0, rows = 0, matchedQty = 0;
+    for (const g of itemGroups) {
+      qty += g.rows.length > 0 ? g.totalQty : g.bookQty;
+      value += g.value;
+      rows += g.rows.length;
+      matchedQty += g.matchedQty;
+    }
+    return { qty, value, rows, matchedQty };
+  }, [itemGroups]);
 
   const locationGroups: LocationGroup[] = useMemo(() => {
     if (!hasQuery) return [];
@@ -149,7 +173,7 @@ export function Verify() {
     });
   };
 
-  const noResults = hasQuery && itemGroups.length === 0 && locationGroups.length === 0 && itemOnlyMatches.length === 0;
+  const noResults = hasQuery && itemGroups.length === 0 && locationGroups.length === 0;
 
   return (
     <motion.div
@@ -301,23 +325,60 @@ export function Verify() {
         </div>
       )}
 
-      {/* ===== Item / Batch results ===== */}
-      {(itemGroups.length > 0 || itemOnlyMatches.length > 0) && (
+      {/* ===== Item / Batch results (total ke saath) ===== */}
+      {itemGroups.length > 0 && (
         <div className="space-y-2">
-          <h3 className="text-xs font-semibold text-primary-400 uppercase tracking-wide px-1 flex items-center gap-1.5">
-            <Package size={12} /> Items & Batches ({itemGroups.length + itemOnlyMatches.length})
-          </h3>
+          <div className="flex items-end justify-between px-1">
+            <h3 className="text-xs font-semibold text-primary-400 uppercase tracking-wide flex items-center gap-1.5">
+              <Package size={12} /> Items &amp; Batches ({itemGroups.length})
+            </h3>
+            <div className="text-right">
+              <p className="text-sm font-bold text-white leading-none">{formatQty(resultTotals.qty)}</p>
+              <p className="text-[9px] text-dark-500 mt-0.5">
+                {resultTotals.rows} entries ka total qty
+              </p>
+            </div>
+          </div>
 
           {itemGroups.map(g => {
-            const isOpen = expanded.has(g.itemId) || g.rows.length <= 3;
-            const visibleRows = isOpen ? (showAllRows ? g.rows : g.rows.slice(0, MAX_ROWS)) : g.rows.slice(0, 3);
+            // item without any batch/location detail -> single row card
+            if (g.rows.length === 0) {
+              return (
+                <button
+                  key={g.itemId}
+                  onClick={() => navigate(`/items/${g.itemId}/edit`)}
+                  className="card w-full text-left flex items-center gap-3 hover:bg-dark-700/50 transition-colors !py-3"
+                >
+                  <div className="w-9 h-9 rounded-xl bg-dark-700 flex items-center justify-center flex-shrink-0">
+                    <Package size={15} className="text-dark-400" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium text-white truncate">{g.itemName}</p>
+                    <p className="text-[10px] text-dark-500">batch/location detail nahi · book stock</p>
+                  </div>
+                  <p className="text-base font-bold text-white flex-shrink-0">{formatQty(g.bookQty)}</p>
+                </button>
+              );
+            }
+
+            const isOpen = expanded.has(g.itemId);
+            const visibleRows = isOpen ? (showAllRows ? g.rows : g.rows.slice(0, MAX_ROWS)) : g.rows.slice(0, 4);
+            const hasMatchedRows = g.rows.some(r => r.matched);
+            const partialMatch = hasMatchedRows && g.matchedQty !== g.totalQty;
+
             return (
               <div key={g.itemId} className="card !p-0 overflow-hidden">
                 <button onClick={() => toggleItem(g.itemId)} className="w-full flex items-center gap-2 px-4 py-3 bg-dark-800/60 text-left">
                   <Package size={14} className="text-primary-400 flex-shrink-0" />
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-semibold text-white truncate">{g.itemName}</p>
-                    <p className="text-[10px] text-dark-500">book qty {formatQty(g.bookQty)} · {g.rows.length} batch/location entries</p>
+                    <p className="text-[10px] text-dark-500">
+                      {g.rows.length} batch/location entries{isOpen ? '' : ' · tap to open'}
+                    </p>
+                  </div>
+                  <div className="text-right flex-shrink-0 mr-1">
+                    <p className="text-base font-bold text-white leading-none">{formatQty(g.bookQty)}</p>
+                    <p className="text-[9px] text-dark-500 mt-0.5">book total</p>
                   </div>
                   <ChevronRight size={14} className={`text-dark-500 transition-transform flex-shrink-0 ${isOpen ? 'rotate-90' : ''}`} />
                 </button>
@@ -333,39 +394,37 @@ export function Verify() {
                         </p>
                         <p className="text-[9px] text-dark-500 flex items-center gap-1 truncate">
                           <MapPin size={8} className="flex-shrink-0" /> {r.location}
+                          {r.rate != null && <span> · @₹{formatQty(r.rate)}</span>}
                           {r.value != null && <span> · ₹{formatQty(r.value)}</span>}
                         </p>
                       </div>
                       <p className={`text-sm font-bold flex-shrink-0 ${r.qty < 0 ? 'text-red-400' : 'text-white'}`}>{formatQty(r.qty)}</p>
                     </div>
                   ))}
-                  {!showAllRows && g.rows.length > MAX_ROWS && (
-                    <button onClick={() => setShowAllRows(true)} className="w-full text-[11px] text-primary-400 py-2 hover:bg-dark-800">
-                      +{g.rows.length - MAX_ROWS} more — show all
+                  {g.rows.length > 4 && (
+                    <button onClick={() => toggleItem(g.itemId)} className="w-full text-[11px] text-primary-400 py-2 hover:bg-dark-800">
+                      {isOpen ? 'Chhota karein' : `+${g.rows.length - 4} more batches — sab dekhein`}
                     </button>
                   )}
+                  {/* total row for this item */}
+                  <div className="flex items-center gap-2 px-4 py-2.5 bg-dark-800/80">
+                    <div className="w-6 h-6 rounded-lg bg-primary-500/15 flex items-center justify-center flex-shrink-0">
+                      <Sigma size={12} className="text-primary-400" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-xs font-semibold text-white">Total</p>
+                      <p className="text-[9px] text-dark-500 truncate">
+                        {g.rows.length} batches
+                        {partialMatch ? ` · is code ka ${formatQty(g.matchedQty)}` : ''}
+                        {g.value > 0 ? ` · ₹${formatQty(g.value)}` : ''}
+                      </p>
+                    </div>
+                    <p className="text-sm font-bold text-primary-400 flex-shrink-0">{formatQty(g.totalQty)}</p>
+                  </div>
                 </div>
               </div>
             );
           })}
-
-          {/* Plain items (no batch data) */}
-          {itemOnlyMatches.map(item => (
-            <button
-              key={item.id}
-              onClick={() => navigate(`/items/${item.id}/edit`)}
-              className="card w-full text-left flex items-center gap-3 hover:bg-dark-700/50 transition-colors !py-3"
-            >
-              <div className="w-9 h-9 rounded-xl bg-dark-700 flex items-center justify-center flex-shrink-0">
-                <Package size={15} className="text-dark-400" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium text-white truncate">{item.name}</p>
-                <p className="text-[10px] text-dark-500">{[item.group, item.unit].filter(Boolean).join(' · ')}</p>
-              </div>
-              <p className="text-base font-bold text-white flex-shrink-0">{formatQty(item.systemQty)}</p>
-            </button>
-          ))}
         </div>
       )}
 
