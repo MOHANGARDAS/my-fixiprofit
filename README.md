@@ -1,4 +1,4 @@
-# StockVerify - Inventory & Physical Stock Verification PWA
+# Stock Verify - Inventory & Physical Stock Verification PWA
 
 A Progressive Web App for **inventory management with physical stock verification**, built with React 19, TypeScript, and Vite.
 
@@ -118,4 +118,4 @@ Backup me 3 files upload hoti hain: `StockVerify_Latest.json` (real backup/resto
 
 ## License
 
-Private - StockVerify
+Private - Stock Verify

@@ -2,7 +2,7 @@ import { useLocation } from 'react-router-dom';
 import { PackageCheck } from 'lucide-react';
 
 export function pageTitle(pathname: string): string {
-  if (pathname === '/') return 'StockVerify';
+  if (pathname === '/') return 'Stock Verify';
   if (pathname === '/items') return 'Stock Items';
   if (pathname === '/items/new') return 'Add Item';
   if (pathname.startsWith('/items/')) return 'Edit Item';
@@ -13,7 +13,7 @@ export function pageTitle(pathname: string): string {
   if (pathname === '/verify') return 'Physical Stock Verification';
   if (pathname === '/history') return 'History';
   if (pathname === '/settings') return 'Settings';
-  return 'StockVerify';
+  return 'Stock Verify';
 }
 
 export function Header() {
@@ -32,7 +32,7 @@ export function Header() {
           <h1 className="text-lg font-bold text-white">{title}</h1>
         </div>
         <div className="text-xs text-dark-400 font-medium lg:hidden">
-          StockVerify
+          Stock Verify
         </div>
       </div>
     </header>

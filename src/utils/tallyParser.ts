@@ -163,6 +163,14 @@ function sheetToRows(ws: ExcelJS.Worksheet): string[][] {
     const n = Math.max(row.cellCount, 1);
     for (let c = 1; c <= n; c++) {
       const cell = row.getCell(c);
+      // ExcelJS repeats the merged master value in every merged cell. That makes
+      // an item/location label show up in the next column too, which used to
+      // make the parser pick the wrong layout. Only the master cell is real.
+      const master = (cell as any).master as { address?: string } | undefined;
+      if (cell.isMerged && master && master.address && master.address !== cell.address) {
+        values.push('');
+        continue;
+      }
       const v = cell.value;
       if (v == null) { values.push(''); continue; }
       if (typeof v === 'object') {
@@ -597,7 +605,11 @@ export async function parseTallyFile(file: File): Promise<ParseResult> {
       if (a.toLowerCase() === b.toLowerCase()) dupCount++; else { distinctCount++; stockLikeRows++; }
     }
   }
-  const useNameDup = dupCount >= 3 && distinctCount >= 1;
+  // A real Tally export duplicates the item name in A:B for *many* rows.
+  // A handful of such rows (merged cells / stray labels) must not fool us.
+  const qtyRowCount = dupCount + distinctCount;
+  const dupShare = qtyRowCount > 0 ? dupCount / qtyRowCount : 0;
+  const dupPlausible = dupCount >= 3 && distinctCount >= 1 && dupShare >= 0.02;
 
   // ------------------------------------------------------------
   // Build the flat line list (used by the stock-summary layout)
@@ -607,7 +619,7 @@ export async function parseTallyFile(file: File): Promise<ParseResult> {
   let groupHeader: string | undefined;
   let skipped = 0;
 
-  if (!useNameDup && mapping.qty >= 0) {
+  if (mapping.qty >= 0) {
     for (let r = startRow; r < rows.length; r++) {
       const row = rows[r];
       const label = cellText(row, nameCol);
@@ -632,31 +644,51 @@ export async function parseTallyFile(file: File): Promise<ParseResult> {
     }
   }
 
-  const summaryLines: SummaryLine[] = useNameDup
-    ? []
-    : flat
-        .filter(f => f.qty != null)
-        .map(f => ({ label: f.label, secondary: f.secondary, qty: f.qty as number, rate: f.rate, value: f.value, unit: f.unit, group: f.group }));
+  const summaryLines: SummaryLine[] = flat
+    .filter(f => f.qty != null)
+    .map(f => ({ label: f.label, secondary: f.secondary, qty: f.qty as number, rate: f.rate, value: f.value, unit: f.unit, group: f.group }));
 
-  // Decide the layout: stock summary when the subtotal pattern explains rows
+  // Group the rows the "stock summary" way: an item total row followed by its
+  // batch / location lines, where those lines add up to the item quantity.
   let segments: Segment[] | null = null;
-  let format: ParsedFormat = 'flat';
-  if (!useNameDup && summaryLines.length > 0) {
+  let coverage = 0;
+  if (summaryLines.length > 0) {
     segments = segmentSummaryLines(summaryLines);
     if (!segments) {
       segments = segmentSummaryLinesGreedy(summaryLines);
       warnings.push('File ka subtotal pattern thoda different hai - grouping best-effort ki gayi hai. Preview check karein.');
     }
-    const withChildren = segments.filter(s => s.children.length > 0).length;
-    const childTotal = segments.reduce((s, seg) => s + seg.children.length, 0);
-    // A batch/godown column plus real sub-rows is what makes it a stock summary.
-    // (A plain flat list never has a text column right after the item name.)
-    const hasLocationOnlyRows = flat.some(f => !f.label && !!f.secondary);
-    const summaryOk =
-      secCol != null &&
-      summaryLines.length >= 3 &&
-      (withChildren >= 2 || (hasLocationOnlyRows && withChildren >= 1));
-    if (summaryOk && childTotal >= 1) format = 'stock-summary';
+    const explained = segments
+      .filter(seg => seg.children.length > 0)
+      .reduce((acc, seg) => acc + 1 + seg.children.length, 0);
+    coverage = summaryLines.length > 0 ? explained / summaryLines.length : 0;
+  }
+
+  const withChildren = segments ? segments.filter(seg => seg.children.length > 0).length : 0;
+  const childTotal = segments ? segments.reduce((acc, seg) => acc + seg.children.length, 0) : 0;
+  // A batch/godown column plus real sub-rows is what makes it a stock summary.
+  // (A plain flat list never has a text column right after the item name.)
+  const hasLocationOnlyRows = flat.some(f => !f.label && !!f.secondary);
+  const summaryOk =
+    segments != null &&
+    secCol != null &&
+    summaryLines.length >= 3 &&
+    childTotal >= 1 &&
+    (withChildren >= 2 || (hasLocationOnlyRows && withChildren >= 1)) &&
+    (coverage >= 0.5 || (coverage >= 0.3 && withChildren >= 10));
+
+  // Prefer the subtotal layout whenever it can explain the sheet. The
+  // duplicated-name layout is only a fallback for exports it cannot explain.
+  let format: ParsedFormat = 'flat';
+  if (summaryOk) {
+    format = 'stock-summary';
+  } else if (dupPlausible) {
+    format = 'tally-dup';
+  }
+  if (format === 'stock-summary' && coverage < 0.8) {
+    warnings.push(
+      `${Math.round((1 - coverage) * 100)}% rows ka batch/location breakdown match nahi hua - preview check karein.`
+    );
   }
 
   const items: ParsedTallyItem[] = [];
@@ -666,6 +698,19 @@ export async function parseTallyFile(file: File): Promise<ParseResult> {
   const batchCodeNames = new Set<string>();
 
   if (format === 'stock-summary' && segments) {
+    // Godown / location codes seen anywhere in the sheet. In the real xlsx some
+    // location rows are merged A:B, which moves the godown code into the label
+    // column - those must stay "location only" rows, not batch codes.
+    const knownLocations = new Set<string>();
+    for (const seg of segments) {
+      for (const ci of seg.children) {
+        const loc = summaryLines[ci]?.secondary.trim();
+        if (loc) knownLocations.add(loc.toLowerCase());
+      }
+    }
+    const isLocationLabel = (value: string) =>
+      knownLocations.has(value.toLowerCase()) || /^(w\d|wh[-\s]?|putway)/i.test(value);
+
     for (const seg of segments) {
       const line = summaryLines[seg.head];
       if (!line) continue;
@@ -673,8 +718,9 @@ export async function parseTallyFile(file: File): Promise<ParseResult> {
       for (const ci of seg.children) {
         const child = summaryLines[ci];
         if (!child) continue;
-        const batch = child.label.trim();
-        const location = child.secondary.trim();
+        let batch = child.label.trim();
+        let location = child.secondary.trim();
+        if (batch && !location && isLocationLabel(batch)) { location = batch; batch = ''; }
         if (!batch && !location) continue;
         batches.push({
           batch,
@@ -726,9 +772,8 @@ export async function parseTallyFile(file: File): Promise<ParseResult> {
     if (itemsWithoutBatches > 0) {
       warnings.push(`${itemsWithoutBatches} items ka batch/location breakdown file me nahi hai (sirf total mila).`);
     }
-  } else if (useNameDup) {
+  } else if (format === 'tally-dup') {
     // ---- Tally export: item row has the name in A:B, batch sub-rows in A:B ----
-    format = 'tally-dup';
     let lastItem: ParsedTallyItem | null = null;
     let currentGroup: string | undefined;
 
@@ -747,6 +792,7 @@ export async function parseTallyFile(file: File): Promise<ParseResult> {
         const rateVal = mapping.rate != null ? parseNumber(cellText(row, mapping.rate)) : null;
         const valueVal = mapping.value != null ? parseNumber(cellText(row, mapping.value)) : null;
         if (!lastItem.batches) lastItem.batches = [];
+        if (lastItem.batches.length >= 500) { skipped++; continue; } // runaway guard
         lastItem.batches.push({
           batch: nameCell && nameCell.toLowerCase() !== dupCell.toLowerCase() ? nameCell : '',
           location: loc,

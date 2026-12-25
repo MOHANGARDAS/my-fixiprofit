@@ -13,9 +13,9 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'icons/*.png'],
       manifest: {
-        name: 'StockVerify - Inventory & Stock Verification',
-        short_name: 'StockVerify',
-        description: 'Tally stock import + physical stock verification app',
+        name: 'Stock Verify - Inventory & Stock Verification',
+        short_name: 'Stock Verify',
+        description: 'Stock import (batch + location wise) + physical stock verification app',
         theme_color: '#0f172a',
         background_color: '#0f172a',
         display: 'standalone',

@@ -458,14 +458,14 @@ export async function generateExcelOnDemand(): Promise<{ blob: Blob; name: strin
       key: 'latest_excel',
       value: JSON.stringify({
         data: base64,
-        name: 'StockVerify.xlsx',
+        name: 'Stock Verify.xlsx',
         size: blob.size,
         generatedAt: new Date().toISOString(),
       }),
       updatedAt: new Date().toISOString(),
     });
 
-    return { blob, name: 'StockVerify.xlsx', generatedAt: new Date().toISOString() };
+    return { blob, name: 'Stock Verify.xlsx', generatedAt: new Date().toISOString() };
   } catch (err) {
     console.error('Excel generation failed:', err);
     return null;

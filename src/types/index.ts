@@ -1,5 +1,5 @@
 // ============================================================
-// StockVerify - Inventory & Physical Stock Verification
+// Stock Verify - Inventory & Physical Stock Verification
 // Data model:
 //   Tally Import  ->  Stock Items (book stock)
 //   Count Session ->  Count Entries  ->  Stock Adjustments

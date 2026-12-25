@@ -1,4 +1,4 @@
-# 🚀 StockVerify PWA - Deployment Guide
+# 🚀 Stock Verify PWA - Deployment Guide
 
 ## 📋 Prerequisites
 
@@ -16,7 +16,7 @@
 # Git initialize karo (agar nahi hai)
 git init
 git add .
-git commit -m "Initial commit - StockVerify PWA"
+git commit -m "Initial commit - Stock Verify PWA"
 
 # GitHub pe repository banao (github.com pe jaake)
 # Fir remote add karo
@@ -104,7 +104,7 @@ npm run build
 ### Step 1: Google Cloud Console
 
 1. **console.cloud.google.com pe jao**
-2. **New Project create karo** → "StockVerify"
+2. **New Project create karo** → "Stock Verify"
 3. **"APIs & Services" → "Library"**
 4. **"Google Drive API" search karo** → **Enable** karo
 
@@ -113,7 +113,7 @@ npm run build
 1. **"APIs & Services" → "Credentials"**
 2. **"Create Credentials" → "OAuth client ID"**
 3. **Application type** → **"Web application"**
-4. **Name** → "StockVerify PWA"
+4. **Name** → "Stock Verify PWA"
 5. **Authorized JavaScript origins** add karo:
    ```
    http://localhost:5173
