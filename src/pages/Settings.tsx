@@ -99,9 +99,9 @@ export function Settings() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
             className={`p-3 rounded-xl flex items-center gap-2 text-sm font-medium ${
-              statusMsg.type === 'success' ? 'bg-green-500/10 text-green-400 border border-green-500/20' :
+              statusMsg.type === 'success' ? 'bg-primary-500/10 text-primary-300 border border-primary-500/20' :
               statusMsg.type === 'error' ? 'bg-red-500/10 text-red-400 border border-red-500/20' :
-              'bg-blue-500/10 text-blue-400 border border-blue-500/20'
+              'bg-sky-500/10 text-sky-300 border border-sky-500/20'
             }`}
           >
             {statusMsg.type === 'success' ? <CheckCircle size={16} /> :
@@ -115,8 +115,8 @@ export function Settings() {
       {/* Google Drive */}
       <div className="card space-y-4">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 bg-blue-500/10 rounded-xl flex items-center justify-center">
-            <Cloud size={20} className="text-blue-400" />
+          <div className="w-10 h-10 bg-sky-500/10 rounded-xl flex items-center justify-center">
+            <Cloud size={20} className="text-sky-300" />
           </div>
           <div className="flex-1">
             <h3 className="text-sm font-semibold text-white">Google Drive Backup</h3>
@@ -124,8 +124,8 @@ export function Settings() {
           </div>
           {isGoogleConnected ? (
             <div className="flex items-center gap-1.5">
-              <div className="w-2 h-2 bg-green-400 rounded-full animate-pulse" />
-              <span className="text-[10px] text-green-400 font-medium">ON</span>
+              <div className="w-2 h-2 bg-primary-400 rounded-full animate-pulse" />
+              <span className="text-[10px] text-primary-300 font-medium">ON</span>
             </div>
           ) : (
             <div className="flex items-center gap-1.5">
@@ -139,7 +139,7 @@ export function Settings() {
           <button
             onClick={handleConnect}
             disabled={isConnecting}
-            className="w-full flex items-center justify-center gap-2 py-3.5 rounded-xl text-sm font-semibold bg-blue-500 hover:bg-blue-600 text-white shadow-lg shadow-blue-500/20 transition-all"
+            className="w-full flex items-center justify-center gap-2 py-3.5 rounded-xl text-sm font-semibold bg-sky-500 hover:bg-sky-400 text-white shadow-lg shadow-sky-500/20 transition-all"
           >
             {isConnecting ? <><RefreshCw size={16} className="animate-spin" /> Connecting...</> : <><Cloud size={16} /> Connect Google Drive</>}
           </button>
@@ -147,7 +147,7 @@ export function Settings() {
           <div className="space-y-3">
             <div className="flex items-center justify-between p-3 bg-dark-800 rounded-xl border border-dark-700">
               <div className="flex items-center gap-2">
-                <Shield size={14} className="text-green-400" />
+                <Shield size={14} className="text-primary-300" />
                 <span className="text-xs text-dark-300">Connected</span>
               </div>
               <button onClick={disconnectGoogle} className="text-xs text-red-400 px-2 py-1">Disconnect</button>
@@ -174,8 +174,8 @@ export function Settings() {
       {/* Downloads */}
       <div className="card space-y-4">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 bg-green-500/10 rounded-xl flex items-center justify-center">
-            <FileSpreadsheet size={20} className="text-green-400" />
+          <div className="w-10 h-10 bg-primary-500/10 rounded-xl flex items-center justify-center">
+            <FileSpreadsheet size={20} className="text-primary-300" />
           </div>
           <div>
             <h3 className="text-sm font-semibold text-white">Downloads</h3>
@@ -185,32 +185,32 @@ export function Settings() {
 
         {excelFile && (
           <div className="flex items-center gap-2 p-2.5 bg-dark-800 rounded-xl border border-dark-700">
-            <FileSpreadsheet size={12} className="text-green-400" />
+            <FileSpreadsheet size={12} className="text-primary-300" />
             <div className="flex-1 min-w-0">
               <p className="text-[11px] text-dark-300 truncate">{excelFile.name}</p>
-              <p className="text-[9px] text-dark-500">{new Date(excelFile.generatedAt).toLocaleString('en-IN')}</p>
+              <p className="text-[10px] text-dark-500">{new Date(excelFile.generatedAt).toLocaleString('en-IN')}</p>
             </div>
-            <CheckCircle size={12} className="text-green-400 flex-shrink-0" />
+            <CheckCircle size={12} className="text-primary-300 flex-shrink-0" />
           </div>
         )}
 
         <div className="space-y-2 lg:grid lg:grid-cols-3 lg:gap-2 lg:space-y-0">
           <button onClick={() => doDownload('excel')} disabled={isExporting !== null}
-            className="w-full flex items-center gap-2 p-3 bg-green-500/5 border border-green-500/20 rounded-xl hover:bg-green-500/10 transition-colors">
-            <FileSpreadsheet size={16} className="text-green-400" />
+            className="w-full flex items-center gap-2 p-3 bg-primary-500/5 border border-primary-500/20 rounded-xl hover:bg-primary-500/10 transition-colors">
+            <FileSpreadsheet size={16} className="text-primary-300" />
             <div className="flex-1 text-left">
               <p className="text-xs font-medium text-white">Excel</p>
             </div>
-            {isExporting === 'excel' ? <RefreshCw size={14} className="text-green-400 animate-spin" /> : <Download size={14} className="text-green-400" />}
+            {isExporting === 'excel' ? <RefreshCw size={14} className="text-primary-300 animate-spin" /> : <Download size={14} className="text-primary-300" />}
           </button>
 
           <button onClick={() => doDownload('csv')} disabled={isExporting !== null}
-            className="w-full flex items-center gap-2 p-3 bg-blue-500/5 border border-blue-500/20 rounded-xl hover:bg-blue-500/10 transition-colors">
-            <FileText size={16} className="text-blue-400" />
+            className="w-full flex items-center gap-2 p-3 bg-sky-500/5 border border-sky-500/20 rounded-xl hover:bg-sky-500/10 transition-colors">
+            <FileText size={16} className="text-sky-300" />
             <div className="flex-1 text-left">
               <p className="text-xs font-medium text-white">CSV</p>
             </div>
-            {isExporting === 'csv' ? <RefreshCw size={14} className="text-blue-400 animate-spin" /> : <Download size={14} className="text-blue-400" />}
+            {isExporting === 'csv' ? <RefreshCw size={14} className="text-sky-300 animate-spin" /> : <Download size={14} className="text-sky-300" />}
           </button>
 
           <button onClick={() => doDownload('json')} disabled={isExporting !== null}
@@ -227,8 +227,8 @@ export function Settings() {
       {/* Import */}
       <div className="card space-y-4">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 bg-orange-500/10 rounded-xl flex items-center justify-center">
-            <Upload size={20} className="text-orange-400" />
+          <div className="w-10 h-10 bg-amber-500/10 rounded-xl flex items-center justify-center">
+            <Upload size={20} className="text-amber-300" />
           </div>
           <div>
             <h3 className="text-sm font-semibold text-white">Import</h3>
@@ -238,12 +238,12 @@ export function Settings() {
 
         <input ref={jsonInputRef} type="file" accept=".json" onChange={handleImportJSON} className="hidden" />
         <button onClick={() => jsonInputRef.current?.click()}
-          className="w-full flex items-center gap-3 p-3 bg-orange-500/5 border border-orange-500/20 rounded-xl hover:bg-orange-500/10 transition-colors">
-          <FileJson size={16} className="text-orange-400" />
+          className="w-full flex items-center gap-3 p-3 bg-amber-500/5 border border-amber-500/20 rounded-xl hover:bg-amber-500/10 transition-colors">
+          <FileJson size={16} className="text-amber-300" />
           <div className="flex-1 text-left">
             <p className="text-xs font-medium text-white">Import from JSON</p>
           </div>
-          <Upload size={14} className="text-orange-400" />
+          <Upload size={14} className="text-amber-300" />
         </button>
       </div>
 
@@ -270,7 +270,7 @@ export function Settings() {
           <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }}
             className="p-3 bg-red-500/5 border border-red-500/20 rounded-xl space-y-2">
             <div className="flex items-start gap-2">
-              <Info size={14} className="text-orange-400 mt-0.5 flex-shrink-0" />
+              <Info size={14} className="text-amber-300 mt-0.5 flex-shrink-0" />
               <p className="text-xs text-dark-300">
                 Items, count sessions, adjustments - sab delete hoga.
                 Pehle Drive backup lena behtar rahega!
@@ -285,7 +285,7 @@ export function Settings() {
       </div>
 
       {/* App info */}
-      <p className="text-center text-[10px] text-dark-600">Stock Verify v2.0 · Inventory & Physical Stock Verification</p>
+      <p className="text-center text-[10px] text-dark-500">Stock Verify v2.0 · Inventory & Physical Stock Verification</p>
     </motion.div>
   );
 }

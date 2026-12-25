@@ -10,7 +10,7 @@ function statusChip(s: CountSession) {
   if (s.status === 'in_progress') return { icon: Play, cls: 'bg-primary-500/10 text-primary-400', label: 'In Progress' };
   if (s.status === 'completed') {
     return s.shortageItems > 0 || s.excessItems > 0
-      ? { icon: AlertTriangle, cls: 'bg-orange-500/10 text-orange-400', label: `${s.shortageItems} short / ${s.excessItems} excess` }
+      ? { icon: AlertTriangle, cls: 'bg-amber-500/10 text-amber-300', label: `${s.shortageItems} short / ${s.excessItems} excess` }
       : { icon: CheckCircle2, cls: 'bg-primary-500/10 text-primary-400', label: 'All Matched' };
   }
   return { icon: XCircle, cls: 'bg-dark-700 text-dark-500', label: 'Cancelled' };
@@ -42,7 +42,7 @@ export function CountSessions() {
         disabled={!stats.hasData}
         className="card w-full flex items-center gap-3 border-primary-500/30 bg-primary-500/5 hover:bg-primary-500/10 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
       >
-        <div className="w-10 h-10 bg-primary-500/15 rounded-xl flex items-center justify-center flex-shrink-0">
+        <div className="w-10 h-10 bg-primary-500/[0.15] rounded-xl flex items-center justify-center flex-shrink-0">
           <Plus size={20} className="text-primary-400" />
         </div>
         <div className="flex-1 text-left">
@@ -57,15 +57,15 @@ export function CountSessions() {
       {/* In progress */}
       {inProgress.length > 0 && (
         <div className="space-y-2">
-          <h3 className="text-xs font-semibold text-dark-400 uppercase tracking-wide px-1">In Progress</h3>
+          <h3 className="label-xs px-1">In Progress</h3>
           {inProgress.map(s => (
             <button
               key={s.id}
               onClick={() => navigate(`/count/${s.id}`)}
-              className="card w-full text-left border-primary-500/30 hover:bg-dark-700/50 transition-colors"
+              className="card w-full text-left border-primary-500/30 card-hover"
             >
               <div className="flex items-center gap-3">
-                <div className="w-9 h-9 bg-primary-500/15 rounded-xl flex items-center justify-center flex-shrink-0">
+                <div className="w-9 h-9 bg-primary-500/[0.15] rounded-xl flex items-center justify-center flex-shrink-0">
                   <ClipboardCheck size={16} className="text-primary-400" />
                 </div>
                 <div className="flex-1 min-w-0">
@@ -88,14 +88,14 @@ export function CountSessions() {
       {/* Closed sessions */}
       {closed.length > 0 && (
         <div className="space-y-2">
-          <h3 className="text-xs font-semibold text-dark-400 uppercase tracking-wide px-1">Previous Sessions</h3>
+          <h3 className="label-xs px-1">Previous Sessions</h3>
           {closed.map(s => {
             const chip = statusChip(s);
             return (
               <button
                 key={s.id}
                 onClick={() => navigate(`/count/${s.id}/review`)}
-                className="card w-full text-left flex items-center gap-3 hover:bg-dark-700/50 transition-colors !py-3"
+                className="card w-full text-left flex items-center gap-3 card-hover !py-3"
               >
                 <div className={`w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 ${s.status === 'cancelled' ? 'bg-dark-700' : 'bg-dark-700/70'}`}>
                   <chip.icon size={15} className={s.status === 'cancelled' ? 'text-dark-500' : chip.cls.split(' ')[1]} />
@@ -104,7 +104,7 @@ export function CountSessions() {
                   <p className="text-sm text-white truncate">{s.name}</p>
                   <p className="text-[10px] text-dark-500">{formatDateTime(s.completedAt || s.startedAt)}</p>
                 </div>
-                <span className={`text-[9px] font-medium px-2 py-1 rounded-full flex-shrink-0 ${s.status === 'cancelled' ? 'bg-dark-700 text-dark-500' : chip.cls}`}>
+                <span className={`text-[10px] font-medium px-2 py-1 rounded-full flex-shrink-0 ${s.status === 'cancelled' ? 'bg-dark-700 text-dark-500' : chip.cls}`}>
                   {chip.label}
                 </span>
               </button>

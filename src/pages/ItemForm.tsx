@@ -129,7 +129,7 @@ export function ItemForm() {
             </p>
             {parseFloat(systemQty) !== existing.systemQty && (
               <div>
-                <label className="text-xs text-orange-400 mb-1 block">
+                <label className="text-xs text-amber-300 mb-1 block">
                   Qty change: {formatQty(existing.systemQty)} → {formatQty(parseFloat(systemQty) || 0)} — reason log ho jayega
                 </label>
                 <input

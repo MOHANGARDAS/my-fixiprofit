@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
   Search, ScanSearch, X, MapPin, Barcode, Package, ClipboardCheck,
-  Upload, Info, ChevronRight, Sigma,
+  Upload, ChevronRight, Sigma, Layers, Hash,
 } from 'lucide-react';
 import { useAllBatches, useItems, useStats } from '@/hooks/useStock';
 import { nameKeyOf } from '@/database/db';
@@ -42,6 +42,16 @@ interface LocationGroup {
   rows: BatchRow[];
   totalQty: number;
   codeCount: number;
+}
+
+function QtyText({ qty, className = '' }: { qty: number; className?: string }) {
+  return (
+    <span
+      className={`font-mono tabular-nums ${qty < 0 ? 'text-red-400' : 'text-white'} ${className}`}
+    >
+      {formatQty(qty)}
+    </span>
+  );
 }
 
 export function Verify() {
@@ -176,266 +186,319 @@ export function Verify() {
   const noResults = hasQuery && itemGroups.length === 0 && locationGroups.length === 0;
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -10 }}
-      className="space-y-3 py-4 pb-6 max-w-3xl"
-    >
-      {/* Search bar */}
-      <div className="relative">
-        <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-dark-500" />
-        <input
-          value={query}
-          onChange={e => { setQuery(e.target.value); setExpanded(new Set()); }}
-          placeholder="Batch / code / location search karein..."
-          autoFocus
-          className="input-field pl-10 pr-10 text-base"
-        />
-        {query && (
-          <button onClick={() => setQuery('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-dark-500 hover:text-white">
-            <X size={16} />
-          </button>
+    <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="max-w-3xl">
+      {/* ===== Search (sticky) ===== */}
+      <div className="sticky top-14 z-30 -mx-4 px-4 py-3 glass border-b border-dark-700/60">
+        <div className="relative">
+          <Search size={17} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-dark-500" />
+          <input
+            value={query}
+            onChange={e => { setQuery(e.target.value); setExpanded(new Set()); }}
+            placeholder="Batch code, item name ya godown..."
+            autoFocus
+            className="input-field pl-10 pr-10 h-12 text-[15px]"
+          />
+          {query && (
+            <button
+              onClick={() => { setQuery(''); setExpanded(new Set()); }}
+              aria-label="Clear"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 w-7 h-7 grid place-items-center rounded-lg text-dark-400 hover:text-white hover:bg-dark-700"
+            >
+              <X size={15} />
+            </button>
+          )}
+        </div>
+
+        {/* Live result strip */}
+        {hasQuery && !noResults && (
+          <div className="flex items-center justify-between gap-2 mt-2.5 animate-fadeIn">
+            <span className="chip chip-muted">
+              <Layers size={10} /> {itemGroups.length} items
+            </span>
+            <span className="chip chip-muted">
+              <Hash size={10} /> {resultTotals.rows} entries
+            </span>
+            <span className="chip chip-accent ml-auto">
+              <Sigma size={10} /> total {formatQty(resultTotals.qty)}
+            </span>
+          </div>
         )}
       </div>
 
-      {/* Data source info */}
-      {hasBatchData && (
-        <div className="flex items-center gap-2 px-1">
-          <Info size={12} className="text-dark-500 flex-shrink-0" />
-          <p className="text-[10px] text-dark-500">
-            Tally book stock (batch-wise){stats.lastImport ? ` · import: ${formatDateTime(stats.lastImport.importedAt)}` : ''}
+      <div className="space-y-3 pt-3 pb-4">
+        {hasBatchData && (
+          <p className="text-2xs text-dark-500 px-1">
+            Tally book stock · batch-wise
+            {stats.lastImport ? ` · import: ${formatDateTime(stats.lastImport.importedAt)}` : ''}
           </p>
-        </div>
-      )}
+        )}
 
-      {/* Empty query state */}
-      {!hasQuery && (
-        <>
-          {!hasBatchData ? (
-            <div className="card text-center py-10 space-y-3">
-              <div className="w-14 h-14 mx-auto bg-dark-700 rounded-2xl flex items-center justify-center">
-                <Upload size={26} className="text-dark-400" />
-              </div>
-              <div>
-                <p className="text-sm font-semibold text-white">Pehle Tally stock import karein</p>
-                <p className="text-xs text-dark-400 mt-1 max-w-xs mx-auto">
-                  Batch-wise aur location-wise search Tally import ke baad hi kaam karta hai (Excel/CSV jo batch + godown breakdown ke saath ho).
-                </p>
-              </div>
-              <button onClick={() => navigate('/import')} className="btn-primary text-sm">Tally Import</button>
-            </div>
-          ) : (
-            <div className="space-y-2">
-              <h3 className="text-xs font-semibold text-dark-400 uppercase tracking-wide px-1">Top Locations (tap karein)</h3>
-              {topLocations.map(l => (
-                <button
-                  key={l.location}
-                  onClick={() => setQuery(l.location)}
-                  className="card w-full text-left flex items-center gap-3 hover:bg-dark-700/50 transition-colors !py-3"
-                >
-                  <div className="w-9 h-9 bg-blue-500/10 rounded-xl flex items-center justify-center flex-shrink-0">
-                    <MapPin size={16} className="text-blue-400" />
+        {/* ===== Empty query ===== */}
+        {!hasQuery && (
+          <>
+            {!hasBatchData ? (
+              <div className="card">
+                <div className="empty-state">
+                  <div className="empty-icon">
+                    <Upload size={24} />
                   </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium text-white truncate">{l.location}</p>
-                    <p className="text-[10px] text-dark-500">{l.codeCount} codes · total {formatQty(l.totalQty)} qty</p>
-                  </div>
-                  <ChevronRight size={16} className="text-dark-600 flex-shrink-0" />
-                </button>
-              ))}
-            </div>
-          )}
-
-          {/* Count entry point */}
-          {stats.hasData && (
-            <button
-              onClick={() => navigate('/count')}
-              className="card w-full flex items-center gap-3 border-primary-500/30 bg-primary-500/5 hover:bg-primary-500/10 transition-colors"
-            >
-              <div className="w-10 h-10 bg-primary-500/15 rounded-xl flex items-center justify-center flex-shrink-0">
-                <ClipboardCheck size={20} className="text-primary-400" />
-              </div>
-              <div className="flex-1 text-left">
-                <p className="text-sm font-semibold text-white">Count Session</p>
-                <p className="text-[10px] text-dark-400">
-                  {stats.activeSession ? `Chal raha hai: ${stats.activeSession.name}` : 'Physical counting shuru karein'}
-                </p>
-              </div>
-              <ChevronRight size={16} className="text-primary-400 flex-shrink-0" />
-            </button>
-          )}
-        </>
-      )}
-
-      {/* No results */}
-      {noResults && (
-        <div className="card text-center py-8">
-          <ScanSearch size={24} className="mx-auto text-dark-500" />
-          <p className="text-sm text-dark-300 mt-2">"{query}" ke liye kuch nahi mila</p>
-          <p className="text-[10px] text-dark-500 mt-1">Batch code (e.g. MR-061), item name, ya location (e.g. W1-D9) try karein</p>
-        </div>
-      )}
-
-      {/* ===== Location results ===== */}
-      {locationGroups.length > 0 && (
-        <div className="space-y-2">
-          <h3 className="text-xs font-semibold text-blue-400 uppercase tracking-wide px-1 flex items-center gap-1.5">
-            <MapPin size={12} /> Locations ({locationGroups.length})
-          </h3>
-          {locationGroups.map(g => (
-            <div key={g.location} className="card !p-0 overflow-hidden">
-              <div className="flex items-center gap-2 px-4 py-3 bg-blue-500/5 border-b border-dark-700">
-                <MapPin size={14} className="text-blue-400 flex-shrink-0" />
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-semibold text-white truncate">{g.location}</p>
-                  <p className="text-[10px] text-dark-500">{g.codeCount} codes · {g.rows.length} entries</p>
-                </div>
-                <div className="text-right flex-shrink-0">
-                  <p className="text-sm font-bold text-white">{formatQty(g.totalQty)}</p>
-                  <p className="text-[9px] text-dark-500">total qty</p>
-                </div>
-              </div>
-              <div className="divide-y divide-dark-800">
-                {(showAllRows ? g.rows : g.rows.slice(0, MAX_ROWS)).map((r, i) => (
-                  <div key={i} className={`flex items-center gap-2 px-4 py-2 ${r.matched ? 'bg-primary-500/5' : ''}`}>
-                    <div className="w-6 h-6 rounded-lg bg-dark-700 flex items-center justify-center flex-shrink-0">
-                      {r.batch ? <Barcode size={12} className="text-dark-400" /> : <Package size={12} className="text-dark-500" />}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className={`text-xs truncate ${r.batch ? 'text-dark-100 font-medium' : 'text-dark-400 italic'}`}>
-                        {r.batch || '(no batch)'}
-                      </p>
-                      <p className="text-[9px] text-dark-500 truncate">{r.itemName}</p>
-                    </div>
-                    <div className="text-right flex-shrink-0">
-                      <p className="text-sm font-bold text-white">{formatQty(r.qty)}</p>
-                      {r.rate != null && <p className="text-[9px] text-dark-500">@ ₹{formatQty(r.rate)}</p>}
-                    </div>
-                  </div>
-                ))}
-                {!showAllRows && g.rows.length > MAX_ROWS && (
-                  <button onClick={() => setShowAllRows(true)} className="w-full text-[11px] text-primary-400 py-2 hover:bg-dark-800">
-                    +{g.rows.length - MAX_ROWS} more — show all
-                  </button>
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* ===== Item / Batch results (total ke saath) ===== */}
-      {itemGroups.length > 0 && (
-        <div className="space-y-2">
-          <div className="flex items-end justify-between px-1">
-            <h3 className="text-xs font-semibold text-primary-400 uppercase tracking-wide flex items-center gap-1.5">
-              <Package size={12} /> Items &amp; Batches ({itemGroups.length})
-            </h3>
-            <div className="text-right">
-              <p className="text-sm font-bold text-white leading-none">{formatQty(resultTotals.qty)}</p>
-              <p className="text-[9px] text-dark-500 mt-0.5">
-                {resultTotals.rows} entries ka total qty
-              </p>
-            </div>
-          </div>
-
-          {itemGroups.map(g => {
-            // item without any batch/location detail -> single row card
-            if (g.rows.length === 0) {
-              return (
-                <button
-                  key={g.itemId}
-                  onClick={() => navigate(`/items/${g.itemId}/edit`)}
-                  className="card w-full text-left flex items-center gap-3 hover:bg-dark-700/50 transition-colors !py-3"
-                >
-                  <div className="w-9 h-9 rounded-xl bg-dark-700 flex items-center justify-center flex-shrink-0">
-                    <Package size={15} className="text-dark-400" />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium text-white truncate">{g.itemName}</p>
-                    <p className="text-[10px] text-dark-500">batch/location detail nahi · book stock</p>
-                  </div>
-                  <p className="text-base font-bold text-white flex-shrink-0">{formatQty(g.bookQty)}</p>
-                </button>
-              );
-            }
-
-            const isOpen = expanded.has(g.itemId);
-            const visibleRows = isOpen ? (showAllRows ? g.rows : g.rows.slice(0, MAX_ROWS)) : g.rows.slice(0, 4);
-            const hasMatchedRows = g.rows.some(r => r.matched);
-            const partialMatch = hasMatchedRows && g.matchedQty !== g.totalQty;
-
-            return (
-              <div key={g.itemId} className="card !p-0 overflow-hidden">
-                <button onClick={() => toggleItem(g.itemId)} className="w-full flex items-center gap-2 px-4 py-3 bg-dark-800/60 text-left">
-                  <Package size={14} className="text-primary-400 flex-shrink-0" />
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-semibold text-white truncate">{g.itemName}</p>
-                    <p className="text-[10px] text-dark-500">
-                      {g.rows.length} batch/location entries{isOpen ? '' : ' · tap to open'}
+                  <div>
+                    <p className="text-sm font-semibold text-white">Pehle Tally stock import karein</p>
+                    <p className="text-xs text-dark-400 mt-1.5 max-w-xs mx-auto leading-relaxed">
+                      Batch-wise aur godown-wise search Tally import ke baad hi kaam karta hai.
                     </p>
                   </div>
-                  <div className="text-right flex-shrink-0 mr-1">
-                    <p className="text-base font-bold text-white leading-none">{formatQty(g.bookQty)}</p>
-                    <p className="text-[9px] text-dark-500 mt-0.5">book total</p>
-                  </div>
-                  <ChevronRight size={14} className={`text-dark-500 transition-transform flex-shrink-0 ${isOpen ? 'rotate-90' : ''}`} />
-                </button>
-                <div className="divide-y divide-dark-800">
-                  {visibleRows.map((r, i) => (
-                    <div key={i} className={`flex items-center gap-2 px-4 py-2 ${r.matched ? 'bg-primary-500/5 border-l-2 border-primary-500' : ''}`}>
-                      <div className="w-6 h-6 rounded-lg bg-dark-700 flex items-center justify-center flex-shrink-0">
-                        <Barcode size={12} className={r.batch ? 'text-dark-400' : 'text-dark-600'} />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className={`text-xs truncate ${r.batch ? 'text-dark-100 font-medium' : 'text-dark-400 italic'}`}>
-                          {r.batch || '(no batch)'}
-                        </p>
-                        <p className="text-[9px] text-dark-500 flex items-center gap-1 truncate">
-                          <MapPin size={8} className="flex-shrink-0" /> {r.location}
-                          {r.rate != null && <span> · @₹{formatQty(r.rate)}</span>}
-                          {r.value != null && <span> · ₹{formatQty(r.value)}</span>}
-                        </p>
-                      </div>
-                      <p className={`text-sm font-bold flex-shrink-0 ${r.qty < 0 ? 'text-red-400' : 'text-white'}`}>{formatQty(r.qty)}</p>
-                    </div>
-                  ))}
-                  {g.rows.length > 4 && (
-                    <button onClick={() => toggleItem(g.itemId)} className="w-full text-[11px] text-primary-400 py-2 hover:bg-dark-800">
-                      {isOpen ? 'Chhota karein' : `+${g.rows.length - 4} more batches — sab dekhein`}
-                    </button>
-                  )}
-                  {/* total row for this item */}
-                  <div className="flex items-center gap-2 px-4 py-2.5 bg-dark-800/80">
-                    <div className="w-6 h-6 rounded-lg bg-primary-500/15 flex items-center justify-center flex-shrink-0">
-                      <Sigma size={12} className="text-primary-400" />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-xs font-semibold text-white">Total</p>
-                      <p className="text-[9px] text-dark-500 truncate">
-                        {g.rows.length} batches
-                        {partialMatch ? ` · is code ka ${formatQty(g.matchedQty)}` : ''}
-                        {g.value > 0 ? ` · ₹${formatQty(g.value)}` : ''}
-                      </p>
-                    </div>
-                    <p className="text-sm font-bold text-primary-400 flex-shrink-0">{formatQty(g.totalQty)}</p>
-                  </div>
+                  <button onClick={() => navigate('/import')} className="btn-primary btn-sm">
+                    <Upload size={15} /> Tally Import
+                  </button>
                 </div>
               </div>
-            );
-          })}
-        </div>
-      )}
+            ) : (
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between px-1">
+                  <h3 className="label-xs">Top godowns</h3>
+                  <span className="text-2xs text-dark-500">tap to search</span>
+                </div>
+                <div className="grid grid-cols-2 gap-2.5">
+                  {topLocations.map(l => (
+                    <button
+                      key={l.location}
+                      onClick={() => setQuery(l.location)}
+                      className="card card-hover !p-3 text-left"
+                    >
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <MapPin size={12} className="text-primary-400 shrink-0" />
+                        <p className="text-xs font-semibold text-white truncate">{l.location}</p>
+                      </div>
+                      <p className="text-2xs text-dark-500 mt-1.5">
+                        {l.codeCount} codes ·{' '}
+                        <span className="num text-dark-300">{formatQty(l.totalQty)}</span> qty
+                      </p>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
 
-      {/* Summary footer when batch data exists */}
-      {hasBatchData && (
-        <p className="text-center text-[10px] text-dark-600 pt-2">
-          {batches.length} batch/location entries · {items.length} items
-          {stats.lastImport ? ` · last import: ${stats.lastImport.fileName}` : ''}
-          {stats.totalValue > 0 && ` · stock value ${formatCurrency(stats.totalValue)}`}
-        </p>
-      )}
+            {stats.hasData && (
+              <button
+                onClick={() => navigate('/count')}
+                className="card card-hover w-full flex items-center gap-3 border-primary-500/25 bg-primary-500/[0.06]"
+              >
+                <div className="w-9 h-9 rounded-xl grid place-items-center bg-primary-500/[0.12] border border-primary-500/25 shrink-0">
+                  <ClipboardCheck size={17} className="text-primary-300" />
+                </div>
+                <div className="flex-1 text-left min-w-0">
+                  <p className="text-[13px] font-semibold text-white">Count Session</p>
+                  <p className="text-2xs text-dark-500 mt-0.5 truncate">
+                    {stats.activeSession
+                      ? `Chal raha hai: ${stats.activeSession.name}`
+                      : 'Physical counting shuru karein'}
+                  </p>
+                </div>
+                <ChevronRight size={16} className="text-primary-300 shrink-0" />
+              </button>
+            )}
+          </>
+        )}
+
+        {/* ===== No results ===== */}
+        {noResults && (
+          <div className="card">
+            <div className="empty-state !py-8">
+              <div className="empty-icon">
+                <ScanSearch size={22} />
+              </div>
+              <div>
+                <p className="text-sm font-semibold text-dark-200">"{query}" ke liye kuch nahi mila</p>
+                <p className="text-2xs text-dark-500 mt-1.5">
+                  Batch code (MR-061), item name, ya godown (W1-D9) try karein
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ===== Location results ===== */}
+        {locationGroups.length > 0 && (
+          <div className="space-y-2.5">
+            <h3 className="label-xs px-1 flex items-center gap-1.5">
+              <MapPin size={11} className="text-primary-400" /> Godowns ({locationGroups.length})
+            </h3>
+            {locationGroups.map(g => (
+              <div key={g.location} className="card !p-0 overflow-hidden">
+                <div className="flex items-center gap-2.5 px-3.5 py-3 border-b border-dark-700/70 bg-dark-900/40">
+                  <MapPin size={14} className="text-primary-300 shrink-0" />
+                  <div className="flex-1 min-w-0">
+                    <p className="text-[13px] font-semibold text-white truncate font-mono">{g.location}</p>
+                    <p className="text-2xs text-dark-500">
+                      {g.codeCount} codes · {g.rows.length} entries
+                    </p>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <QtyText qty={g.totalQty} className="text-sm font-bold" />
+                    <p className="text-[9px] text-dark-500 uppercase tracking-wide">total qty</p>
+                  </div>
+                </div>
+                <div className="divide-y divide-dark-700/50">
+                  {(showAllRows ? g.rows : g.rows.slice(0, MAX_ROWS)).map((r, i) => (
+                    <div
+                      key={i}
+                      className={`flex items-center gap-2.5 px-3.5 py-2 ${r.matched ? 'bg-primary-500/[0.06]' : ''}`}
+                    >
+                      <Barcode size={12} className={`shrink-0 ${r.batch ? 'text-dark-400' : 'text-dark-600'}`} />
+                      <div className="flex-1 min-w-0">
+                        <p className={`text-xs truncate font-mono ${r.batch ? 'text-dark-200 font-medium' : 'text-dark-500 italic'}`}>
+                          {r.batch || '(no batch)'}
+                        </p>
+                        <p className="text-[10px] text-dark-500 truncate">{r.itemName}</p>
+                      </div>
+                      <QtyText qty={r.qty} className="text-xs font-bold" />
+                    </div>
+                  ))}
+                  {!showAllRows && g.rows.length > MAX_ROWS && (
+                    <button
+                      onClick={() => setShowAllRows(true)}
+                      className="w-full text-2xs font-semibold text-primary-300 py-2.5 hover:bg-dark-700/40"
+                    >
+                      +{g.rows.length - MAX_ROWS} more — show all
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* ===== Item / batch results (batch-wise + total) ===== */}
+        {itemGroups.length > 0 && (
+          <div className="space-y-2.5">
+            <div className="flex items-end justify-between px-1">
+              <h3 className="label-xs flex items-center gap-1.5">
+                <Package size={11} className="text-primary-400" /> Items &amp; batches ({itemGroups.length})
+              </h3>
+              <div className="text-right">
+                <QtyText qty={resultTotals.qty} className="text-base font-bold" />
+                <p className="text-[9px] text-dark-500 uppercase tracking-wide">
+                  {resultTotals.rows} entries ka total
+                </p>
+              </div>
+            </div>
+
+            {itemGroups.map(g => {
+              // item without any batch/location detail -> single row card
+              if (g.rows.length === 0) {
+                return (
+                  <button
+                    key={g.itemId}
+                    onClick={() => navigate(`/items/${g.itemId}/edit`)}
+                    className="card card-hover w-full text-left flex items-center gap-3 !py-3"
+                  >
+                    <span className="w-8 h-8 rounded-lg grid place-items-center bg-dark-700/60 border border-dark-700 shrink-0">
+                      <Package size={14} className="text-dark-400" />
+                    </span>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-[13px] font-medium text-white truncate">{g.itemName}</p>
+                      <p className="text-2xs text-dark-500">batch detail nahi · book stock</p>
+                    </div>
+                    <QtyText qty={g.bookQty} className="text-base font-bold" />
+                  </button>
+                );
+              }
+
+              const isOpen = expanded.has(g.itemId);
+              const visibleRows = isOpen ? (showAllRows ? g.rows : g.rows.slice(0, MAX_ROWS)) : g.rows.slice(0, 4);
+              const hasMatchedRows = g.rows.some(r => r.matched);
+              const partialMatch = hasMatchedRows && g.matchedQty !== g.totalQty;
+
+              return (
+                <div key={g.itemId} className="card !p-0 overflow-hidden">
+                  <button
+                    onClick={() => toggleItem(g.itemId)}
+                    className="w-full flex items-center gap-2.5 px-3.5 py-3 text-left hover:bg-dark-700/30 transition-colors"
+                  >
+                    <span className="w-8 h-8 rounded-lg grid place-items-center bg-primary-500/10 border border-primary-500/20 shrink-0">
+                      <Package size={14} className="text-primary-300" />
+                    </span>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-[13px] font-semibold text-white truncate">{g.itemName}</p>
+                      <p className="text-2xs text-dark-500 mt-0.5">
+                        {g.rows.length} batch/location rows{isOpen ? '' : ' · tap to open'}
+                      </p>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <QtyText qty={g.bookQty} className="text-[15px] font-bold" />
+                      <p className="text-[9px] text-dark-500 uppercase tracking-wide">book total</p>
+                    </div>
+                    <ChevronRight
+                      size={14}
+                      className={`text-dark-500 shrink-0 transition-transform duration-200 ${isOpen ? 'rotate-90' : ''}`}
+                    />
+                  </button>
+
+                  <div className="divide-y divide-dark-700/50 border-t border-dark-700/60">
+                    {visibleRows.map((r, i) => (
+                      <div
+                        key={i}
+                        className={`flex items-center gap-2.5 px-3.5 py-2 ${
+                          r.matched ? 'bg-primary-500/[0.07] border-l-2 border-primary-400' : ''
+                        }`}
+                      >
+                        <Barcode size={12} className={`shrink-0 ${r.batch ? 'text-dark-400' : 'text-dark-600'}`} />
+                        <div className="flex-1 min-w-0">
+                          <p className={`text-xs truncate font-mono ${r.batch ? 'text-dark-200 font-medium' : 'text-dark-500 italic'}`}>
+                            {r.batch || '(no batch)'}
+                          </p>
+                          <p className="text-[10px] text-dark-500 flex items-center gap-1 truncate">
+                            <MapPin size={8} className="shrink-0" />
+                            <span className="font-mono">{r.location}</span>
+                            {r.rate != null && <span> · @₹{formatQty(r.rate)}</span>}
+                          </p>
+                        </div>
+                        <QtyText qty={r.qty} className="text-xs font-bold" />
+                      </div>
+                    ))}
+
+                    {g.rows.length > 4 && (
+                      <button
+                        onClick={() => toggleItem(g.itemId)}
+                        className="w-full text-2xs font-semibold text-primary-300 py-2.5 hover:bg-dark-700/40"
+                      >
+                        {isOpen ? 'Chhota karein' : `+${g.rows.length - 4} more batches — sab dekhein`}
+                      </button>
+                    )}
+
+                    {/* total row for this item */}
+                    <div className="flex items-center gap-2.5 px-3.5 py-3 bg-dark-900/50">
+                      <span className="w-7 h-7 rounded-lg grid place-items-center bg-primary-500/[0.12] border border-primary-500/25 shrink-0">
+                        <Sigma size={13} className="text-primary-300" />
+                      </span>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-xs font-bold text-white">Total</p>
+                        <p className="text-[10px] text-dark-500 truncate">
+                          {g.rows.length} batches
+                          {partialMatch ? ` · is code ka ${formatQty(g.matchedQty)}` : ''}
+                          {g.value > 0 ? ` · ₹${formatQty(g.value)}` : ''}
+                        </p>
+                      </div>
+                      <QtyText qty={g.totalQty} className="text-[15px] font-bold text-primary-300" />
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Footer summary */}
+        {hasBatchData && (
+          <p className="text-center text-[10px] text-dark-600 pt-2">
+            {batches.length} batch/location entries · {items.length} items
+            {stats.lastImport ? ` · last import: ${stats.lastImport.fileName}` : ''}
+            {stats.totalValue > 0 && ` · stock value ${formatCurrency(stats.totalValue)}`}
+          </p>
+        )}
+      </div>
     </motion.div>
   );
 }

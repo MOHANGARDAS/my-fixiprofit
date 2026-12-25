@@ -10,6 +10,8 @@
     "test:parser": "esbuild scripts/parser-test.ts --bundle --platform=node --format=cjs --outfile=/tmp/parser-test.cjs --log-level=error && node /tmp/parser-test.cjs"
   },
   "dependencies": {
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
+    "@fontsource-variable/plus-jakarta-sans": "^5.3.1",
     "dexie": "^4.0.11",
     "dexie-react-hooks": "^1.1.7",
     "exceljs": "^4.4.0",

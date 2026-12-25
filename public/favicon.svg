@@ -1,12 +1,24 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="100" fill="#0f172a"/>
-  <rect x="24" y="24" width="464" height="464" rx="84" fill="#1e293b"/>
-  <!-- Package + check icon (physical stock verification) -->
-  <g transform="translate(118,130) scale(11.2)" fill="none" stroke="#22c55e" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-    <path d="m16 16 2 2 4-4"/>
-    <path d="M21 10V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l2-1.14"/>
-    <path d="m7.5 4.27 9 5.15"/>
-    <polyline points="3.29 7 12 12 20.71 7"/>
-    <line x1="12" x2="12" y1="22" y2="12"/>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#16202e"/>
+      <stop offset="1" stop-color="#0a0f16"/>
+    </linearGradient>
+    <linearGradient id="mark" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4ade9d"/>
+      <stop offset="1" stop-color="#0ea371"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="url(#bg)"/>
+  <rect x="14" y="14" width="484" height="484" rx="104" fill="none" stroke="#22303f" stroke-width="2"/>
+  <!-- package (cube) -->
+  <g fill="none" stroke="#34d399" stroke-width="20" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M256 116 L376 182 L256 248 L136 182 Z"/>
+    <path d="M136 182 L136 330 L256 396 L376 330 L376 182"/>
+    <path d="M256 248 L256 396"/>
   </g>
+  <!-- check badge -->
+  <circle cx="364" cy="352" r="76" fill="url(#mark)"/>
+  <circle cx="364" cy="352" r="76" fill="none" stroke="#0a0f16" stroke-width="12"/>
+  <path d="M326 352 L354 380 L404 326" fill="none" stroke="#04140e" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
