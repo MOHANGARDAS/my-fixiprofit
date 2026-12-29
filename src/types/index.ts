@@ -139,6 +139,8 @@ export interface BatchCheck {
   batchChanged: boolean;
   locationChanged: boolean;
   qtyChanged: boolean;
+  /** true = ye line Tally me nahi thi, physical me mili (batchId negative hota hai) */
+  isNew?: boolean;
   /** Verification date (YYYY-MM-DD) used as the JV date */
   date: string;
   checkedAt: string;
