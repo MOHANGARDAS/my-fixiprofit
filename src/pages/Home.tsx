@@ -5,7 +5,8 @@ import {
   Package, Boxes, ScanSearch, ArrowRight, FileSpreadsheet,
   Search, Layers, CheckCircle2, AlertTriangle, MapPin,
 } from 'lucide-react';
-import { useStats, useAllBatches, useAllChecks } from '@/hooks/useStock';
+import { useStats, useAllBatches, useAllChecks, useItems } from '@/hooks/useStock';
+import { overallBalance } from '@/utils/verifyMath';
 import { formatQty } from '@/utils/dateUtils';
 
 function KpiCard({
@@ -47,6 +48,8 @@ export function Home() {
   const stats = useStats();
   const batches = useAllBatches();
   const checks = useAllChecks();
+  const items = useItems();
+  const net = overallBalance(items, checks);
   const [q, setQ] = useState('');
 
   const matched = checks.filter(c => c.status === 'matched').length;
@@ -146,6 +149,16 @@ export function Home() {
               style={{ width: `${pct}%` }}
             />
           </div>
+
+          {net.status !== 'matched' && (
+            <p className={`text-[11px] font-semibold flex items-center gap-1.5 ${
+              net.status === 'short' ? 'text-red-300' : 'text-sky-300'
+            }`}>
+              <AlertTriangle size={12} />
+              Overall {net.status === 'short' ? `${formatQty(net.short)} short` : `${formatQty(net.excess)} excess`}
+              {' '}· physical {formatQty(net.physical)} vs Tally {formatQty(net.tally)}
+            </p>
+          )}
 
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="chip chip-accent">{matched} matched</span>

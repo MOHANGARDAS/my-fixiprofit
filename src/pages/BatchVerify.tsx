@@ -4,13 +4,17 @@ import { motion } from 'framer-motion';
 import {
   ArrowLeft, Barcode, MapPin, Check, CheckCheck, Pencil, X, Undo2,
   Sigma, Layers, FileSpreadsheet, AlertTriangle, Search, ChevronRight, Hash,
+  Plus, TrendingDown, TrendingUp, Scale,
 } from 'lucide-react';
 import { useItem, useItemBatches, useItemChecks } from '@/hooks/useStock';
 import { verifyService } from '@/database/db';
+import { balanceOf } from '@/utils/verifyMath';
 import { formatQty, formatDateTime } from '@/utils/dateUtils';
 import type { BatchCheck, StockBatch } from '@/types';
 
 type EditState = { batch: string; location: string; qty: string };
+
+const EMPTY_NEW: EditState = { batch: '', location: '', qty: '' };
 
 export function BatchVerify() {
   const navigate = useNavigate();
@@ -23,14 +27,22 @@ export function BatchVerify() {
   const [filter, setFilter] = useState('');
   const [editing, setEditing] = useState<number | null>(null); // StockBatch.id
   const [draft, setDraft] = useState<EditState>({ batch: '', location: '', qty: '' });
+  const [adding, setAdding] = useState(false);
+  const [newLine, setNewLine] = useState<EditState>(EMPTY_NEW);
   const [error, setError] = useState('');
+  const [newError, setNewError] = useState('');
   const [busy, setBusy] = useState(false);
 
   const checkMap = useMemo(() => {
     const m = new Map<number, BatchCheck>();
-    for (const c of checks) m.set(c.batchId, c);
+    for (const c of checks) if (!c.isNew) m.set(c.batchId, c);
     return m;
   }, [checks]);
+
+  const newLines = useMemo(
+    () => checks.filter(c => c.isNew).sort((a, b) => a.checkedAt.localeCompare(b.checkedAt)),
+    [checks]
+  );
 
   const rows = useMemo(() => {
     const q = filter.trim().toLowerCase();
@@ -40,21 +52,20 @@ export function BatchVerify() {
     );
   }, [batches, filter]);
 
+  /** Overall Tally vs physical — sirf batch lines se banta hai */
+  const balance = useMemo(() => balanceOf(item?.systemQty ?? 0, checks), [item?.systemQty, checks]);
+
   const stats = useMemo(() => {
     let matched = 0, changed = 0;
     for (const c of checks) {
+      if (c.isNew) continue;
       if (c.status === 'matched') matched++;
       else changed++;
     }
     const locations = new Set(batches.map(b => b.location).filter(Boolean)).size;
     const tallyQty = batches.reduce((s, b) => s + b.qty, 0);
-    const physicalQty = batches.reduce((s, b) => {
-      const c = checkMap.get(b.id!);
-      if (c?.status === 'changed' && c.qtyChanged) return s + (c.newQty ?? b.qty);
-      return s + b.qty;
-    }, 0);
-    return { matched, changed, locations, tallyQty, physicalQty, pending: batches.length - matched - changed };
-  }, [batches, checks, checkMap]);
+    return { matched, changed, locations, tallyQty, pending: batches.length - matched - changed };
+  }, [batches, checks]);
 
   const changedChecks = useMemo(
     () => checks.filter(c => c.status === 'changed').sort((a, b) => b.checkedAt.localeCompare(a.checkedAt)),
@@ -106,6 +117,30 @@ export function BatchVerify() {
     setBusy(false);
   };
 
+  const addLine = async () => {
+    if (!item) return;
+    setBusy(true);
+    setNewError('');
+    const qty = Number(newLine.qty.trim());
+    if (!Number.isFinite(qty)) {
+      setNewError('Qty number me daalein.');
+      setBusy(false);
+      return;
+    }
+    const res = await verifyService.addPhysicalLine(item, {
+      batch: newLine.batch,
+      location: newLine.location,
+      qty,
+    });
+    setBusy(false);
+    if (!res.ok) {
+      setNewError(res.error || 'Line add nahi hui.');
+      return;
+    }
+    setNewLine(EMPTY_NEW);
+    setAdding(false);
+  };
+
   if (itemId == null || Number.isNaN(itemId)) {
     return (
       <div className="card">
@@ -117,6 +152,13 @@ export function BatchVerify() {
       </div>
     );
   }
+
+  const diffLabel =
+    balance.status === 'matched'
+      ? 'balanced'
+      : balance.status === 'short'
+        ? `${formatQty(balance.short)} short`
+        : `${formatQty(balance.excess)} excess`;
 
   return (
     <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="pb-4">
@@ -135,23 +177,57 @@ export function BatchVerify() {
             <p className="text-2xs uppercase tracking-[0.08em] text-dark-500 font-semibold">Item / code</p>
             <h2 className="text-[15px] font-bold text-white mt-1 leading-snug">{item?.name ?? 'Item'}</h2>
 
-            <div className="flex items-end justify-between gap-3 mt-3">
+            <div className="grid grid-cols-3 gap-2 mt-3">
               <div>
                 <p className="label-xs">Tally total</p>
-                <p className={`text-2xl font-bold font-mono tabular-nums leading-none mt-1 ${stats.tallyQty < 0 ? 'text-red-400' : 'text-white'}`}>
-                  {formatQty(stats.tallyQty)}
+                <p className={`text-xl font-bold font-mono tabular-nums leading-none mt-1 ${balance.tally < 0 ? 'text-red-400' : 'text-dark-100'}`}>
+                  {formatQty(balance.tally)}
                 </p>
               </div>
-              <div className="text-right">
+              <div>
                 <p className="label-xs">Physical total</p>
-                <p className="text-2xl font-bold font-mono tabular-nums leading-none mt-1 text-primary-300">
-                  {formatQty(stats.physicalQty)}
+                <p className="text-xl font-bold font-mono tabular-nums leading-none mt-1 text-primary-300">
+                  {formatQty(balance.physical)}
+                </p>
+              </div>
+              <div>
+                <p className="label-xs">Difference</p>
+                <p className={`text-xl font-bold font-mono tabular-nums leading-none mt-1 ${
+                  balance.status === 'matched' ? 'text-dark-500'
+                    : balance.status === 'short' ? 'text-red-400' : 'text-sky-300'
+                }`}>
+                  {balance.status === 'matched' ? '0' : balance.status === 'short' ? `-${formatQty(balance.short)}` : `+${formatQty(balance.excess)}`}
                 </p>
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-1.5 mt-3">
+            <div className="mt-2.5 flex items-center gap-1.5 rounded-lg px-2.5 py-2 border text-[11px] leading-snug ${
+              balance.status === 'matched'
+                ? 'border-primary-500/25 bg-primary-500/[0.07] text-primary-200'
+                : balance.status === 'short'
+                  ? 'border-red-500/25 bg-red-500/[0.07] text-red-200'
+                  : 'border-sky-500/25 bg-sky-500/[0.07] text-sky-200'
+            }">
+              {balance.status === 'matched' ? <Scale size={12} className="shrink-0" />
+                : balance.status === 'short' ? <TrendingDown size={12} className="shrink-0" />
+                  : <TrendingUp size={12} className="shrink-0" />}
+              <span>
+                {balance.status === 'matched'
+                  ? 'Overall balanced — physical total Tally ke barabar hai.'
+                  : balance.status === 'short'
+                    ? `Overall ${formatQty(balance.short)} SHORT hai — ek jagah kam kiya to dusri jagah +${formatQty(balance.short)} milna chahiye tha, nahi mila.`
+                    : `Overall ${formatQty(balance.excess)} EXCESS hai — Tally se zyada mila.`}
+              </span>
+            </div>
+
+            <p className="text-[10px] text-dark-500 mt-1.5 flex items-start gap-1">
+              <Sigma size={10} className="mt-0.5 shrink-0" />
+              Overall qty alag se edit nahi hoti — har batch ki physical line se hi banti hai.
+            </p>
+
+            <div className="flex flex-wrap items-center gap-1.5 mt-2.5">
               <span className="chip chip-muted"><Layers size={10} /> {batches.length} batches</span>
+              {newLines.length > 0 && <span className="chip chip-info">+{newLines.length} extra</span>}
               <span className="chip chip-muted"><MapPin size={10} /> {stats.locations} godowns</span>
               <span className="chip chip-accent"><Check size={10} /> {stats.matched} matched</span>
               {stats.changed > 0 && <span className="chip chip-warn"><AlertTriangle size={10} /> {stats.changed} changed</span>}
@@ -162,14 +238,72 @@ export function BatchVerify() {
               <button onClick={markAll} disabled={busy || batches.length === 0} className="btn-secondary btn-sm">
                 <CheckCheck size={14} /> Sab match
               </button>
+              <button onClick={() => { setAdding(a => !a); setNewError(''); }} className="btn-secondary btn-sm">
+                <Plus size={14} /> Extra qty line
+              </button>
               <button onClick={() => navigate('/jv')} className="btn-ghost btn-sm !border-dark-700">
-                <FileSpreadsheet size={14} /> JV register
+                <FileSpreadsheet size={14} /> JV
                 {changedChecks.length > 0 && (
                   <span className="chip chip-warn !py-0 !px-1.5">{changedChecks.length}</span>
                 )}
               </button>
             </div>
           </div>
+
+          {/* Extra physical line form */}
+          {adding && (
+            <div className="card !p-3.5 border-sky-500/30 bg-sky-500/[0.04] animate-fadeIn">
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-semibold text-white flex items-center gap-1.5">
+                  <Plus size={13} className="text-sky-300" /> Physical me extra line mili
+                </p>
+                <button onClick={() => setAdding(false)} className="text-dark-500 hover:text-white">
+                  <X size={14} />
+                </button>
+              </div>
+              <p className="text-[10px] text-dark-500 mt-1 leading-relaxed">
+                Jo batch / godown Tally me hi nahi tha. Ye qty overall me add hogi — shortage cover karne ke liye.
+              </p>
+              <div className="grid grid-cols-2 gap-2 mt-2.5">
+                <div>
+                  <label className="input-label">Batch</label>
+                  <input
+                    value={newLine.batch}
+                    onChange={e => setNewLine(v => ({ ...v, batch: e.target.value }))}
+                    placeholder="MR-1234"
+                    className="input-field h-10 text-[13px] font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="input-label">Godown</label>
+                  <input
+                    value={newLine.location}
+                    onChange={e => setNewLine(v => ({ ...v, location: e.target.value }))}
+                    placeholder="W1-D9"
+                    className="input-field h-10 text-[13px] font-mono"
+                  />
+                </div>
+                <div className="col-span-2">
+                  <label className="input-label">Qty</label>
+                  <input
+                    value={newLine.qty}
+                    onChange={e => setNewLine(v => ({ ...v, qty: e.target.value }))}
+                    inputMode="decimal"
+                    placeholder="2"
+                    className="input-field h-10 text-[13px] font-mono"
+                  />
+                </div>
+              </div>
+              {newError && (
+                <p className="text-2xs text-red-300 mt-2 flex items-center gap-1.5">
+                  <AlertTriangle size={11} /> {newError}
+                </p>
+              )}
+              <button onClick={addLine} disabled={busy} className="btn-primary btn-sm w-full mt-2.5">
+                <Check size={14} /> Line add karein
+              </button>
+            </div>
+          )}
 
           {/* Filter */}
           {batches.length > 4 && (
@@ -250,7 +384,6 @@ export function BatchVerify() {
                       </p>
                     </div>
 
-                    {/* quick actions */}
                     <div className="flex items-center gap-1 shrink-0">
                       {!isEditing && (
                         <>
@@ -327,7 +460,10 @@ export function BatchVerify() {
                             className="input-field h-10 text-[13px] font-mono"
                           />
                           {Number(draft.qty) !== b.qty && (
-                            <p className="input-hint">Tally: <span className="font-mono">{formatQty(b.qty)}</span></p>
+                            <p className="input-hint">
+                              Tally: <span className="font-mono">{formatQty(b.qty)}</span> · difference{' '}
+                              <span className="font-mono">{formatQty(Number(draft.qty) - b.qty)}</span> (overall me adjust hoga)
+                            </p>
                           )}
                         </div>
                       </div>
@@ -347,7 +483,7 @@ export function BatchVerify() {
                         </button>
                       </div>
                       <p className="text-[10px] text-dark-500 mt-2 leading-relaxed">
-                        Jo field nahi badla wo Tally ki value hi rahegi. Change JV register me record hoga.
+                        Jo field nahi badla wo Tally ki value hi rahegi. Qty change overall total me turant dikhega.
                       </p>
                     </div>
                   )}
@@ -355,7 +491,38 @@ export function BatchVerify() {
               );
             })}
 
-            {batches.length === 0 && (
+            {/* Extra physical lines (Tally me nahi thi) */}
+            {newLines.map(c => (
+              <div key={c.id} className="rounded-xl border border-sky-500/30 bg-sky-500/[0.05] overflow-hidden">
+                <div className="flex items-center gap-2.5 px-3 py-2.5">
+                  <span className="w-8 h-8 rounded-lg grid place-items-center border bg-sky-500/10 border-sky-500/20 text-sky-300 shrink-0">
+                    <Plus size={14} />
+                  </span>
+                  <div className="flex-1 min-w-0">
+                    <span className="font-mono text-[12.5px] font-semibold text-dark-100">{c.newBatch}</span>
+                    <div className="flex items-center gap-1.5 mt-0.5">
+                      <span className="inline-flex items-center gap-1 text-[10px] text-dark-400 font-mono">
+                        <MapPin size={9} /> {c.newLocation}
+                      </span>
+                      <span className="chip chip-info !py-0 !px-1.5">Tally me nahi tha</span>
+                    </div>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <p className="text-sm font-bold font-mono tabular-nums leading-none text-sky-200">+{formatQty(c.newQty ?? 0)}</p>
+                    <p className="text-[9px] uppercase tracking-wide text-dark-500 mt-1">extra qty</p>
+                  </div>
+                  <button
+                    onClick={() => verifyService.revert(c.batchId)}
+                    title="Extra line hatao"
+                    className="w-9 h-9 grid place-items-center rounded-lg border border-dark-700 text-dark-500 hover:text-red-300 hover:border-red-500/40 transition-colors shrink-0"
+                  >
+                    <Undo2 size={14} />
+                  </button>
+                </div>
+              </div>
+            ))}
+
+            {batches.length === 0 && newLines.length === 0 && (
               <div className="card">
                 <div className="empty-state">
                   <div className="empty-icon"><Layers size={22} /></div>
@@ -388,7 +555,7 @@ export function BatchVerify() {
                   <div key={c.id} className="rounded-lg border border-dark-700 bg-dark-900/50 px-2.5 py-2">
                     <div className="flex items-start justify-between gap-2">
                       <p className="text-[11px] font-semibold text-dark-100 font-mono truncate">
-                        {c.tallyBatch || '(no batch)'}
+                        {c.isNew ? c.newBatch : (c.tallyBatch || '(no batch)')}
                       </p>
                       <button
                         onClick={() => verifyService.revert(c.batchId)}
@@ -399,14 +566,22 @@ export function BatchVerify() {
                       </button>
                     </div>
                     <div className="mt-1 space-y-0.5">
-                      {c.batchChanged && (
-                        <p className="text-[10px] text-amber-200/90 font-mono">batch {c.tallyBatch || '—'} → {c.newBatch}</p>
-                      )}
-                      {c.locationChanged && (
-                        <p className="text-[10px] text-amber-200/90 font-mono">godown {c.tallyLocation || '—'} → {c.newLocation}</p>
-                      )}
-                      {c.qtyChanged && (
-                        <p className="text-[10px] text-amber-200/90 font-mono">qty {formatQty(c.tallyQty)} → {formatQty(c.newQty ?? 0)}</p>
+                      {c.isNew ? (
+                        <>
+                          <p className="text-[10px] text-sky-200/90 font-mono">nayi line +{formatQty(c.newQty ?? 0)} @ {c.newLocation}</p>
+                        </>
+                      ) : (
+                        <>
+                          {c.batchChanged && (
+                            <p className="text-[10px] text-amber-200/90 font-mono">batch {c.tallyBatch || '—'} → {c.newBatch}</p>
+                          )}
+                          {c.locationChanged && (
+                            <p className="text-[10px] text-amber-200/90 font-mono">godown {c.tallyLocation || '—'} → {c.newLocation}</p>
+                          )}
+                          {c.qtyChanged && (
+                            <p className="text-[10px] text-amber-200/90 font-mono">qty {formatQty(c.tallyQty)} → {formatQty(c.newQty ?? 0)}</p>
+                          )}
+                        </>
                       )}
                       <p className="text-[9px] text-dark-500">{formatDateTime(c.checkedAt)}</p>
                     </div>
@@ -414,6 +589,30 @@ export function BatchVerify() {
                 ))}
               </div>
             )}
+          </div>
+
+          {/* Net balance card */}
+          <div className="card !p-3">
+            <p className="label-xs">Net overall</p>
+            <div className="flex items-center justify-between mt-1.5">
+              <span className="text-[11px] text-dark-400">Tally</span>
+              <span className="text-[12px] font-mono tabular-nums text-dark-200">{formatQty(balance.tally)}</span>
+            </div>
+            <div className="flex items-center justify-between mt-1">
+              <span className="text-[11px] text-dark-400">Physical</span>
+              <span className="text-[12px] font-mono tabular-nums text-primary-300">{formatQty(balance.physical)}</span>
+            </div>
+            <div className="flex items-center justify-between mt-1 pt-1.5 border-t border-dark-700">
+              <span className="text-[11px] text-dark-300 font-semibold">Difference</span>
+              <span className={`text-[12px] font-mono tabular-nums font-bold ${
+                balance.status === 'matched' ? 'text-dark-400' : balance.status === 'short' ? 'text-red-400' : 'text-sky-300'
+              }`}>
+                {diffLabel}
+              </span>
+            </div>
+            <p className="text-[9.5px] text-dark-500 mt-1.5 leading-relaxed">
+              Ek batch me kam kiya to dusri jagah milna chahiye (ya extra line add karein) — warna overall short rahega.
+            </p>
           </div>
 
           <button
@@ -432,9 +631,6 @@ export function BatchVerify() {
 
           <p className="text-[10px] text-dark-600 px-1 flex items-center gap-1.5">
             <Hash size={10} /> {stats.matched} matched · {stats.changed} changed · {stats.pending} pending
-          </p>
-          <p className="text-[10px] text-dark-600 px-1 flex items-center gap-1.5">
-            <Sigma size={10} /> Physical total {formatQty(stats.physicalQty)} vs Tally {formatQty(stats.tallyQty)}
           </p>
         </div>
       </div>

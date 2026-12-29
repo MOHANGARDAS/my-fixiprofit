@@ -111,6 +111,9 @@ export function ItemForm() {
               placeholder="0"
               className="input-field text-sm"
             />
+            <p className="text-[10px] text-dark-500 mt-1">
+              Ye Tally ki qty hai. Physical verification batch-wise hoti hai — wahan se hi overall banta hai.
+            </p>
           </div>
           <div>
             <label className="text-xs text-dark-400 mb-1 block">Rate (₹, optional)</label>

@@ -495,6 +495,49 @@ export const verifyService = {
     return { ok: true };
   },
 
+  /**
+   * Physical me ek extra line mili (Tally me ye batch/godown nahi tha).
+   * Negative batchId se mark hoti hai taaki StockBatch.id se clash na ho.
+   */
+  async addPhysicalLine(
+    item: { id?: number; name: string },
+    data: { batch: string; location: string; qty: number }
+  ): Promise<{ ok: boolean; error?: string }> {
+    if (item.id == null) return { ok: false, error: 'Item nahi mila.' };
+    const nextBatch = data.batch.trim();
+    const nextLocation = data.location.trim();
+    if (!nextBatch) return { ok: false, error: 'Batch code daalein.' };
+    if (!nextLocation) return { ok: false, error: 'Godown/location daalein.' };
+    if (!Number.isFinite(data.qty) || data.qty === 0) {
+      return { ok: false, error: 'Qty 0 se alag honi chahiye.' };
+    }
+
+    const existing = await db.batchChecks.where('itemId').equals(item.id).and(c => c.isNew === true).toArray();
+    const lowest = existing.reduce((min, c) => Math.min(min, c.batchId), 0);
+    const nextId = lowest > 0 ? -1 : lowest - 1;
+
+    const row: BatchCheck = {
+      batchId: nextId,
+      itemId: item.id,
+      code: item.name,
+      tallyBatch: '',
+      tallyLocation: '',
+      tallyQty: 0,
+      status: 'changed',
+      newBatch: nextBatch,
+      newLocation: nextLocation,
+      newQty: data.qty,
+      batchChanged: true,
+      locationChanged: true,
+      qtyChanged: true,
+      isNew: true,
+      date: todayStr(),
+      checkedAt: new Date().toISOString(),
+    };
+    await db.batchChecks.add(row);
+    return { ok: true };
+  },
+
   /** Verification hatao (line wapas "not checked") */
   async revert(batchId: number): Promise<void> {
     const existing = await db.batchChecks.where('batchId').equals(batchId).first();

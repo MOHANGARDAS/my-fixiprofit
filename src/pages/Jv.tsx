@@ -3,15 +3,19 @@ import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
   ArrowLeft, FileSpreadsheet, Download, Search, MapPin, Barcode,
-  Info, CheckCheck, Calendar,
+  Info, CheckCheck, Calendar, TrendingDown, TrendingUp, Scale,
 } from 'lucide-react';
-import { useJvChecks } from '@/hooks/useStock';
+import { useAllChecks, useItems, useJvChecks } from '@/hooks/useStock';
+import { overallBalance } from '@/utils/verifyMath';
 import { buildJvRows, downloadJvCsv, downloadJvExcel, JV_HEADERS } from '@/utils/jvExport';
 import { formatQty } from '@/utils/dateUtils';
 
 export function Jv() {
   const navigate = useNavigate();
   const checks = useJvChecks();
+  const allChecks = useAllChecks();
+  const items = useItems();
+  const net = useMemo(() => overallBalance(items, allChecks), [items, allChecks]);
   const [filter, setFilter] = useState('');
   const [busy, setBusy] = useState<'csv' | 'xlsx' | null>(null);
 
@@ -85,6 +89,68 @@ export function Jv() {
           </span>
         </p>
       </div>
+
+      {/* Net overall — short / excess */}
+      {allChecks.length > 0 && (
+        <div className="card !p-4">
+          <div className="flex items-center justify-between">
+            <p className="label-xs">Net overall qty</p>
+            <span className={`chip ${
+              net.status === 'matched' ? 'chip-accent' : net.status === 'short' ? 'chip-warn' : 'chip-info'
+            }`}>
+              {net.status === 'matched'
+                ? 'balanced'
+                : net.status === 'short'
+                  ? `${formatQty(net.short)} short`
+                  : `${formatQty(net.excess)} excess`}
+            </span>
+          </div>
+          <div className="grid grid-cols-3 gap-2 mt-2.5">
+            <div>
+              <p className="text-[10px] text-dark-500 uppercase tracking-wide">Tally</p>
+              <p className="text-base font-bold font-mono tabular-nums text-dark-200 mt-0.5">{formatQty(net.tally)}</p>
+            </div>
+            <div>
+              <p className="text-[10px] text-dark-500 uppercase tracking-wide">Physical</p>
+              <p className="text-base font-bold font-mono tabular-nums text-primary-300 mt-0.5">{formatQty(net.physical)}</p>
+            </div>
+            <div>
+              <p className="text-[10px] text-dark-500 uppercase tracking-wide">Difference</p>
+              <p className={`text-base font-bold font-mono tabular-nums mt-0.5 ${
+                net.status === 'matched' ? 'text-dark-400' : net.status === 'short' ? 'text-red-400' : 'text-sky-300'
+              }`}>
+                {net.diff === 0 ? '0' : net.diff > 0 ? `+${formatQty(net.diff)}` : formatQty(net.diff)}
+              </p>
+            </div>
+          </div>
+
+          {net.perItem.length > 0 && (
+            <div className="mt-3 pt-2.5 border-t border-dark-700 space-y-1">
+              {net.perItem.slice(0, 6).map(row => (
+                <div key={row.itemId} className="flex items-center gap-2">
+                  {row.balance.status === 'short'
+                    ? <TrendingDown size={11} className="text-red-400 shrink-0" />
+                    : <TrendingUp size={11} className="text-sky-300 shrink-0" />}
+                  <span className="text-[11px] text-dark-300 truncate flex-1">{row.name}</span>
+                  <span className={`text-[11px] font-mono tabular-nums shrink-0 ${
+                    row.balance.status === 'short' ? 'text-red-300' : 'text-sky-300'
+                  }`}>
+                    {row.balance.diff > 0 ? `+${formatQty(row.balance.diff)}` : formatQty(row.balance.diff)}
+                  </span>
+                </div>
+              ))}
+              {net.perItem.length > 6 && (
+                <p className="text-[10px] text-dark-500">+{net.perItem.length - 6} aur items</p>
+              )}
+            </div>
+          )}
+
+          <p className="text-[10px] text-dark-500 mt-2 flex items-start gap-1.5 leading-relaxed">
+            <Scale size={10} className="mt-0.5 shrink-0" />
+            Overall qty batch lines se banti hai — ek jagah kam, dusri jagah na mila to yahi short dikhta hai.
+          </p>
+        </div>
+      )}
 
       {/* Filter */}
       {checks.length > 3 && (
