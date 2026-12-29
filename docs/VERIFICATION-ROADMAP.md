@@ -286,3 +286,102 @@ Options (cost ke saath):
 - Tally: TallyHelp "Inventory entries", "Physical Stock" (Ctrl+F7); Stock Journal (Alt+F7) vs Journal Voucher (F7).
 - Browser storage: MDN "Storage quotas and eviction criteria"; OpenPWA StorageManager.persist(); progressivewebapps.com storage/eviction notes (Safari 7-day rule).
 - Sync: Dexie Cloud pricing page (free 3 production users / 100 MB; €3/mo per 25 seats); Supabase pricing 2026 (free tier pause behaviour).
+
+---
+
+# 8. Deep pass 2 — measured (2026-12-29)
+
+Is pass me teen naye kaam kiye: (a) real numbers ke saath performance benchmark, (b) parser/import ke total-mismatch
+ka code-level analysis, (c) Tally XML import ki feasibility.
+
+## 8.1 Benchmark — kitne data par app kahan phansgi
+
+Harness: `fake-indexeddb` + Dexie, Node (desktop). Phone (mid-range Android) usually **3–5× slower** — us factor se padhein.
+
+| Metric (Node ms) | 300 items / 1,200 batches | 2,000 / 10,000 | 8,000 / 48,000 |
+|---|---|---|---|
+| Saare items load | 2.6 | 6.9 | 30.7 |
+| **Saare batches load** | 5.8 | 39.7 | **184.5** |
+| Search — item scan | 7.6 | 0.3 | 1.4 |
+| Search — batch scan | 0.6 | 1.9 | 11.4 |
+| 5 keystrokes ka full scan | 3.1 | 8.7 | **31.4** |
+| 1 item ke batches (index) | 0.8 | 0.7 | 0.4 |
+| Saare checks load (20k) | 6.2 | 40 | **79** |
+| 20k checks insert | 39 | 206 | **584** |
+
+**Padhne ka tareeka:** 300–2,000 items tak sab theek. 8,000 items/48k batches par *ek page load* hi ~0.2s (desktop) → phone par ~0.7–1s, aur Home/JV har change par ye dobara chalata hai (liveQuery). 20k checks insert 0.6s → verification ke waqt thoda lag.
+**Matlab:** abhi scale urgent nahi (300 items), par 5,000+ items aane par "Phase 3" ka kaam **pehle** karna padega — aur fix sasta hai: Home/JV par `toArray()` ki jagah `count()`/cached counters, search 150ms debounce + 50 result limit.
+
+## 8.2 Wahi purana sawaal: sheet 364,325 vs app 3,78,419 (+14,094) — code se kya pata chala
+
+Parser me ye check **hai**: har item ka total vs uske batch rows ka sum (`qtyClose`) — mismatch par warning.
+Parser me ye check **nahi hai**: poore file ka **Grand Total row** vs app ke items ka sum. Isi wajah se +14,094 wali galti
+import ke waqt pakdi nahi gayi — jabki file me `Grand Total 364325` likha hua hai (parser comment me bhi same number hai).
+
+Do sabse sambhavit wajah (file ke bina 100% confirm nahi, isliye app me diagnostic daalna hoga):
+1. **Duplicate item names sum ho rahe hain.** `consolidateParsed()` same name wale items ki qty **jodta hai**. Agar Tally
+   export me item ek baar "item total" row ke roop me aur dobara godown blocks me aata hai, to sum double ho jata hai.
+2. **Kuch item rows me qty column shift** (merged cell) → rate/value qty ki jagah padha gaya, jisse kuch items inflate hue.
+
+**Fix (naya, Phase 0 me):**
+- Parser `Grand Total` / `Total` row ka qty + value nikaal kar `ParseResult.fileTotal` me de.
+- Import ke baad `appTotal` vs `fileTotal` compare → mismatch par laal banner: *"File total 3,64,325 vs app 3,78,419 (+14,094). 6 items ka batch total item total se match nahi — list dekhein"*.
+- Mismatch wale items ki list + "sirf ye items ke saath CSV export" (debugging ke liye).
+- `TallyImportRecord` me `fileTotal` / `appTotal` / `mismatch` save → History me permanent record.
+
+Ye ek change aapke purane sawaal ko guess se nahi, **data se** close karega.
+
+## 8.3 Tally me wapas bhejna — feasibility
+
+- Tally XML voucher import ka structure public hai: `ENVELOPE > TALLYMESSAGE > VOUCHER`, inventory lines
+  `ALLINVENTORYENTRIES.LIST` ke andar, batch/godown `BATCHALLOCATIONS.LIST` (`GODOWNNAME`, `BATCHNAME`).
+- Amounts ka rule: debit = **negative** `AMOUNT` + `ISDEEMEDPOSITIVE=Yes`, credit positive, warna voucher reject.
+- Excel route bhi hai: TallyPrime `Alt+O > Import` + mapping template (`.tsf`).
+- Hamare paas export karne layak do cheezein pehle se hain: har batch line ki **physical qty** + godown + batch, aur rate.
+
+**Effort reality:** XML export likhna aasan hai (~1 din), par **test kiye bina ship karna khatarnak** hai (Tally reject karta hai
+chup-chaap, `tally.imp` log me error). Isliye: pehle Excel/CSV (physical sheet + valued shortage sheet), XML tab jab aapke
+Tally par test ho sake.
+
+## 8.4 Naye findings (is pass me)
+
+| # | Finding | Consequence | Fix | Effort |
+|---|---|---|---|---|
+| F24 | File `Grand Total` vs app total ka koi comparison nahi | Aaj jaisa +14,094 mismatch chup-chaap chala jata hai | Reconciliation banner + record | M (3h) |
+| F25 | `consolidateParsed` duplicate names ki qty jodta hai | Godown-wise export me double counting | Preview me duplicate names + qty dikhao, layout-aware sum, warning | M (2-3h) |
+| F26 | History me verification/JV ka koi tab nahi (sirf sessions/adjustments/imports) | "Kal kya kiya tha" ka jawab app me nahi | 4th tab: Verified lines + JV + per-import reconciliation | S (2h) |
+| F27 | Home/JV `useAllChecks` + `useItems` poora load karte hain har change par | 20k checks par phone lagbhag 1s per update | Cached counters (appMeta) / summary table | M (3h) |
+| F28 | Import ke baad reconcile hi nahi hota ki kitne batch rows vs item rows | Data ka bharosa sirf "warning count" par | Import summary card: items / batch rows / orphan rows / unmatched items | S (2h) |
+| F29 | `isBatchCodeLike` 20 char limit | Lambe MRP-style batch codes ("MRP1234/EXP03/25") item maan liye ja sakte hain | Limit badhao + preview flag | S (30m) |
+| F30 | Count-session feature (sessions/countEntries/adjustments) verification ke saath parallel chalta hai | Do systems, do truth, confusion | Hatao ya "quick count" banao (decision) | S/M |
+| F31 | Tally XML export ka test plan nahi | Galat XML chup-chaap fail hoga | XML phase me test company par checklist | — |
+
+## 8.5 Updated sequencing (measured reality ke saath)
+
+```
+Phase 0 (correctness + safety)     1-2 din
+  F1 normalize · F2 negative · F18 duplicate
+  F3 import warning + archive · F4 restore
+  F14 persist/backup nudge · F16 tests + CI
+
+Phase 0.5 (data trust) — NEW        1 din
+  F24 file-total reconciliation  ← purana +14,094 sawaal yahin close hoga
+  F25 duplicate-name guard · F28 import summary card · F26 History tab
+
+Phase 1 (accountant)               1 din
+  F6 rate/value/reason · F7 export flavours · F8 transfer detect · F9 cycle+lock
+
+Phase 2 (counter)                  1 din
+  F11 godown worklist + count sheet · F10 operator · F12 blind · F19 items status
+
+Phase 3 (team/scale)               1-2 din
+  F13/F27 scale (debounce, counters) · Dexie Cloud (2+ device) · F5 audit log
+
+Phase 4 (evidence)                 1 din
+  F21 cycle PDF + F15 update banner + F17 columns + F22 headers
+```
+
+## 8.6 Is pass ke sources (naye)
+- Tally XML voucher import: `ENVELOPE/TALLYMESSAGE/VOUCHER`, `ALLINVENTORYENTRIES.LIST`, `BATCHALLOCATIONS.LIST` (GODOWNNAME/BATCHNAME), debit = negative amount; TallyPrime `Alt+O > Import` + mapping templates.
+- Baaki (stock-count SOP, GST 17(5)(h)/Rule 56(2)/Sec 36, storage eviction, Dexie Cloud) — section 7/3 me already cited.
+- Performance numbers: is repo ke apne Dexie schema par chalaye gaye (fake-indexeddb), 29-12-2026.
