@@ -1,9 +1,4 @@
-// ============================================================
-// Stock Verify - Inventory & Physical Stock Verification
-// Data model:
-//   Tally Import  ->  Stock Items (book stock)
-//   Count Session ->  Count Entries  ->  Stock Adjustments
-// ============================================================
+// Tally import -> items (book stock); batch verification -> BatchCheck -> JV.
 
 /** Stock item master. Book stock comes from Tally, adjusted by physical counts. */
 export interface Item {
@@ -96,11 +91,7 @@ export interface AppMeta {
   updatedAt: string;
 }
 
-/**
- * Tally batch/godown breakdown: which batch of an item sits at which
- * location (godown/bin) and how much. This is the Tally book-stock mirror -
- * rebuilt on every import. Physical counting adjustments live on Item.systemQty.
- */
+/** Tally book-stock mirror per batch + godown; rebuilt on every import. */
 export interface StockBatch {
   id?: number;
   itemId: number;
@@ -114,12 +105,8 @@ export interface StockBatch {
   value?: number;
 }
 
-/**
- * Batch-level physical verification of one Tally line (item + batch + godown).
- * - status 'matched'  -> physical stock Tally ke barabar mila (qty/rate same)
- * - status 'changed'  -> physical me kuch alag mila (batch / location / qty)
- * These rows survive reloads and are cleared only when a new Tally import runs.
- */
+/** Physical check of one Tally line: 'matched' ya 'changed' (batch/godown/qty).
+ *  Reload-safe; naya Tally import hone par clear hoti hai. */
 export interface BatchCheck {
   id?: number;
   /** StockBatch.id of the Tally line (stable within one import cycle) */

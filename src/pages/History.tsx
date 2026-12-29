@@ -4,6 +4,7 @@ import { motion } from 'framer-motion';
 import { ClipboardCheck, ArrowRightLeft, AlertTriangle, CheckCircle2, Upload, ChevronRight } from 'lucide-react';
 import { useAdjustments, useSessions, useImportHistory } from '@/hooks/useStock';
 import { formatQty, formatDateTime } from '@/utils/dateUtils';
+import { EmptyState } from '@/components/ui';
 import type { StockAdjustment } from '@/types';
 
 type Tab = 'sessions' | 'adjustments' | 'imports';
@@ -122,14 +123,9 @@ export function History() {
             ))}
             {completed.length === 0 && (
               <div className="card">
-                <div className="empty-state">
-                  <div className="empty-icon"><ClipboardCheck size={22} /></div>
-                  <div>
-                    <p className="text-sm font-semibold text-dark-200">Koi completed session nahi</p>
-                    <p className="text-2xs text-dark-500 mt-1.5">Physical count complete karne par yahan dikhega</p>
-                  </div>
+                <EmptyState icon={ClipboardCheck} title="Koi completed session nahi" note="Physical count complete karne par yahan dikhega">
                   <button onClick={() => navigate('/count')} className="btn-secondary btn-sm">Count sessions</button>
-                </div>
+                </EmptyState>
               </div>
             )}
           </>
@@ -143,13 +139,7 @@ export function History() {
             ))}
             {adjustments.length === 0 && (
               <div className="card">
-                <div className="empty-state">
-                  <div className="empty-icon"><ArrowRightLeft size={22} /></div>
-                  <div>
-                    <p className="text-sm font-semibold text-dark-200">Abhi tak koi adjustment nahi</p>
-                    <p className="text-2xs text-dark-500 mt-1.5">Count review me qty approve karne par log yahan aayega</p>
-                  </div>
-                </div>
+                <EmptyState icon={ArrowRightLeft} title="Abhi tak koi adjustment nahi" note="Count review me qty approve karne par log yahan aayega" />
               </div>
             )}
           </>
@@ -175,14 +165,9 @@ export function History() {
             ))}
             {imports.length === 0 && (
               <div className="card">
-                <div className="empty-state">
-                  <div className="empty-icon"><Upload size={22} /></div>
-                  <div>
-                    <p className="text-sm font-semibold text-dark-200">Koi Tally import nahi hua</p>
-                    <p className="text-2xs text-dark-500 mt-1.5">Pehla import karne par history yahan dikhegi</p>
-                  </div>
+                <EmptyState icon={Upload} title="Koi Tally import nahi hua" note="Pehla import karne par history yahan dikhegi">
                   <button onClick={() => navigate('/import')} className="btn-primary btn-sm">Tally Import</button>
-                </div>
+                </EmptyState>
               </div>
             )}
           </>

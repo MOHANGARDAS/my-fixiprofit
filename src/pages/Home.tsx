@@ -8,6 +8,7 @@ import {
 import { useStats, useAllBatches, useAllChecks, useItems } from '@/hooks/useStock';
 import { overallBalance } from '@/utils/verifyMath';
 import { formatQty } from '@/utils/dateUtils';
+import { EmptyState } from '@/components/ui';
 
 function KpiCard({
   icon: Icon,
@@ -177,21 +178,15 @@ export function Home() {
       {/* ===== Empty state ===== */}
       {!stats.hasData && (
         <div className="card">
-          <div className="empty-state">
-            <div className="empty-icon">
-              <Package size={24} />
-            </div>
-            <div>
-              <p className="text-sm font-semibold text-white">Shuru karein: Tally se stock import</p>
-              <p className="text-xs text-dark-400 max-w-xs mx-auto mt-1.5 leading-relaxed">
-                Tally import ab Settings me hai — Stock Summary (Excel / CSV) wahan se import karein.
-                Uske baad code search aur batch-wise verification kaam karegi.
-              </p>
-            </div>
+          <EmptyState
+            icon={Package}
+            title="Shuru karein: Tally se stock import"
+            note="Tally import ab Settings me hai — Stock Summary (Excel / CSV) wahan se import karein. Uske baad code search aur batch verification kaam karegi."
+          >
             <button onClick={() => navigate('/settings')} className="btn-primary btn-sm mt-1">
               <FileSpreadsheet size={15} /> Settings me import
             </button>
-          </div>
+          </EmptyState>
         </div>
       )}
 

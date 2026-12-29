@@ -6,7 +6,7 @@ import type { BatchCheck, Item } from '@/types';
  *   physical = Tally total + (har batch ka physical delta)
  * Ek batch me 2 kam kiya aur dusri jagah 2 nahi mila -> overall 2 SHORT.
  */
-export function lineDelta(c: BatchCheck): number {
+function lineDelta(c: BatchCheck): number {
   if (c.isNew) return c.newQty ?? 0;
   if (c.status !== 'changed' || !c.qtyChanged) return 0;
   return (c.newQty ?? c.tallyQty) - c.tallyQty;
@@ -105,6 +105,6 @@ export function overallBalance(items: Item[], checks: BatchCheck[]) {
   };
 }
 
-export function round2(n: number): number {
+function round2(n: number): number {
   return Math.round((n + Number.EPSILON) * 100) / 100;
 }

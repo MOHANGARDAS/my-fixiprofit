@@ -7,6 +7,7 @@ import {
 import { useAllBatches, useAllChecks, useItems, useStats } from '@/hooks/useStock';
 import { nameKeyOf } from '@/database/db';
 import { formatQty, formatDateTime } from '@/utils/dateUtils';
+import { EmptyState } from '@/components/ui';
 
 interface ResultRow {
   itemId: number;
@@ -184,18 +185,13 @@ export function Verify() {
           <>
             {!hasBatchData ? (
               <div className="card">
-                <div className="empty-state">
-                  <div className="empty-icon"><Upload size={24} /></div>
-                  <div>
-                    <p className="text-sm font-semibold text-white">Pehle stock import karein</p>
-                    <p className="text-xs text-dark-400 mt-1.5 max-w-xs mx-auto leading-relaxed">
-                      Settings → Tally Import se Excel / CSV import karein. Uske baad batch-level verification kaam karegi.
-                    </p>
-                  </div>
-                  <button onClick={() => navigate('/settings')} className="btn-primary btn-sm">
-                    Settings kholein
-                  </button>
-                </div>
+                <EmptyState
+                  icon={Upload}
+                  title="Pehle stock import karein"
+                  note="Settings → Tally Import se Excel / CSV import karein. Uske baad batch-level verification kaam karegi."
+                >
+                  <button onClick={() => navigate('/settings')} className="btn-primary btn-sm">Settings kholein</button>
+                </EmptyState>
               </div>
             ) : (
               <div className="space-y-2.5">
@@ -243,15 +239,12 @@ export function Verify() {
         {/* No results */}
         {hasQuery && results.length === 0 && (
           <div className="card">
-            <div className="empty-state !py-8">
-              <div className="empty-icon"><Search size={22} /></div>
-              <div>
-                <p className="text-sm font-semibold text-dark-200">"{query}" ke liye kuch nahi mila</p>
-                <p className="text-2xs text-dark-500 mt-1.5">
-                  Item ka code/naam, batch code (MR-061) ya godown (W1-D9) try karein
-                </p>
-              </div>
-            </div>
+            <EmptyState
+              tight
+              icon={Search}
+              title={`"${query}" ke liye kuch nahi mila`}
+              note="Item ka code/naam, batch code (MR-061) ya godown (W1-D9) try karein"
+            />
           </div>
         )}
 

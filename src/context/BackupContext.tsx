@@ -1,5 +1,5 @@
 import { createContext, useContext, useState, useCallback, useEffect, useRef, type ReactNode } from 'react';
-import { exportAllData, importAllData, generateExcelOnDemand, getStoredExcelInfo } from '@/database/db';
+import { importAllData, generateExcelOnDemand, getStoredExcelInfo } from '@/database/db';
 
 interface BackupResult {
   success: boolean;
@@ -22,6 +22,9 @@ interface BackupContextType {
 }
 
 const BackupContext = createContext<BackupContextType | null>(null);
+
+const drive = () => import('@/utils/googleDrive').then(m => m.googleDriveService);
+const saveFile = async (blob: Blob, name: string) => (await import('file-saver')).saveAs(blob, name);
 
 const AUTH_ERROR_MSG = 'Google session expire ho gaya. Neeche se dobara Connect karein.';
 const NETWORK_ERROR_MSG = 'Upload fail hua. Internet check karke dobara try karein.';
@@ -47,11 +50,9 @@ export function BackupProvider({ children }: { children: ReactNode }) {
   // silently refresh if expired, so the ON/OFF status is always honest.
   useEffect(() => {
     loadExcelInfo();
-    import('@/utils/googleDrive').then(async ({ googleDriveService }) => {
-      let connected = googleDriveService.isConnected();
-      if (connected) {
-        connected = await googleDriveService.ensureConnected();
-      }
+    drive().then(async gd => {
+      let connected = gd.isConnected();
+      if (connected) connected = await gd.ensureConnected();
       setIsGoogleConnected(connected);
       connectedRef.current = connected;
     });
@@ -60,12 +61,10 @@ export function BackupProvider({ children }: { children: ReactNode }) {
   const backupNow = useCallback(async (): Promise<BackupResult> => {
     setIsSyncing(true);
     try {
-      const { googleDriveService } = await import('@/utils/googleDrive');
+      const gd = await drive();
       const { generateExcel, generateJSON, generateCSV } = await import('@/utils/inventoryExport');
 
-      // JSON is the real backup - always generate it first.
-      // Excel/CSV are extras: if they fail for any reason, the JSON backup
-      // must still go through.
+      // JSON = real backup; Excel/CSV extras, failure inme JSON ko nahi rokta.
       const jsonData = await generateJSON();
       let excelBlob: Blob | null = null;
       try {
@@ -80,14 +79,14 @@ export function BackupProvider({ children }: { children: ReactNode }) {
         console.error('CSV generation failed:', e);
       }
 
-      const result = await googleDriveService.uploadBackupFiles(excelBlob, jsonData, csvData);
+      const result = await gd.uploadBackupFiles(excelBlob, jsonData, csvData);
 
       if (result === 'auth') {
         markDisconnected();
         return { success: false, error: AUTH_ERROR_MSG };
       }
       if (result === 'error') {
-        const detail = googleDriveService.getLastError();
+        const detail = gd.getLastError();
         return { success: false, error: detail ? `${NETWORK_ERROR_MSG} (${detail})` : NETWORK_ERROR_MSG };
       }
 
@@ -103,29 +102,28 @@ export function BackupProvider({ children }: { children: ReactNode }) {
     finally { setIsSyncing(false); }
   }, [markDisconnected]);
 
-  // Daily backup at 2 AM
+  // Roz 2 AM par backup (self-rescheduling - ek hi timer, koi leak nahi)
   useEffect(() => {
     if (!isGoogleConnected) return;
-    const now = new Date();
-    const target = new Date(now);
-    target.setHours(2, 0, 0, 0);
-    if (now >= target) target.setDate(target.getDate() + 1); // Next 2 AM
-    const ms = target.getTime() - now.getTime();
-
-    const timeout = setTimeout(() => {
-      backupNow();
-      const interval = setInterval(() => { if (connectedRef.current) backupNow(); }, 24 * 60 * 60 * 1000);
-      return () => clearInterval(interval);
-    }, ms);
-
-    return () => clearTimeout(timeout);
+    let timer = 0;
+    const schedule = () => {
+      const now = new Date();
+      const next = new Date(now);
+      next.setHours(2, 0, 0, 0);
+      if (next <= now) next.setDate(next.getDate() + 1);
+      timer = window.setTimeout(() => {
+        if (connectedRef.current) void backupNow();
+        schedule();
+      }, next.getTime() - now.getTime());
+    };
+    schedule();
+    return () => clearTimeout(timer);
   }, [isGoogleConnected, backupNow]);
 
   const connectGoogle = useCallback(async () => {
     setIsSyncing(true);
     try {
-      const { googleDriveService } = await import('@/utils/googleDrive');
-      const result = await googleDriveService.signIn();
+      const result = await (await drive()).signIn();
       if (result.success) {
         setIsGoogleConnected(true);
         connectedRef.current = true;
@@ -135,8 +133,7 @@ export function BackupProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const disconnectGoogle = useCallback(async () => {
-    const { googleDriveService } = await import('@/utils/googleDrive');
-    await googleDriveService.signOut();
+    await (await drive()).signOut();
     setIsGoogleConnected(false);
     connectedRef.current = false;
     setLastSyncTime(null);
@@ -146,16 +143,13 @@ export function BackupProvider({ children }: { children: ReactNode }) {
   const restoreFromBackup = useCallback(async (): Promise<{ success: boolean; items?: number; error?: string }> => {
     setIsSyncing(true);
     try {
-      const { googleDriveService, DriveAuthError } = await import('@/utils/googleDrive');
-      await googleDriveService.ensureConnected();
-      if (!googleDriveService.isConnected()) {
+      const gd = await drive();
+      await gd.ensureConnected();
+      if (!gd.isConnected()) {
         markDisconnected();
         return { success: false, error: AUTH_ERROR_MSG };
       }
-      const str = await googleDriveService.downloadJSONBackup().catch((e: unknown) => {
-        if (e instanceof DriveAuthError) { markDisconnected(); throw e; }
-        throw e;
-      });
+      const str = await gd.downloadJSONBackup();
       if (str) {
         const data = JSON.parse(str);
         if (Array.isArray(data.items)) {
@@ -177,27 +171,24 @@ export function BackupProvider({ children }: { children: ReactNode }) {
   const downloadExcelFile = useCallback(async () => {
     setIsSyncing(true);
     try {
-      const { saveAs } = await import('file-saver');
       const result = await generateExcelOnDemand();
-      if (result) { saveAs(result.blob, 'Stock Verify.xlsx'); setExcelFile({ name: 'Stock Verify.xlsx', generatedAt: result.generatedAt }); }
+      if (result) { await saveFile(result.blob, 'Stock Verify.xlsx'); setExcelFile({ name: 'Stock Verify.xlsx', generatedAt: result.generatedAt }); }
     } finally { setIsSyncing(false); }
   }, []);
 
   const downloadCSVFile = useCallback(async () => {
     setIsSyncing(true);
     try {
-      const { saveAs } = await import('file-saver');
       const { generateCSV } = await import('@/utils/inventoryExport');
-      saveAs(new Blob(['\uFEFF' + (await generateCSV()).replace(/^\uFEFF/, '')], { type: 'text/csv' }), 'Stock Verify.csv');
+      await saveFile(new Blob(['\uFEFF' + (await generateCSV()).replace(/^\uFEFF/, '')], { type: 'text/csv' }), 'Stock Verify.csv');
     } finally { setIsSyncing(false); }
   }, []);
 
   const downloadJSONFile = useCallback(async () => {
     setIsSyncing(true);
     try {
-      const { saveAs } = await import('file-saver');
       const { generateJSON } = await import('@/utils/inventoryExport');
-      saveAs(new Blob([await generateJSON()], { type: 'application/json' }), 'Stock Verify.json');
+      await saveFile(new Blob([await generateJSON()], { type: 'application/json' }), 'Stock Verify.json');
     } finally { setIsSyncing(false); }
   }, []);
 

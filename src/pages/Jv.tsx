@@ -8,6 +8,7 @@ import {
 import { useAllChecks, useItems, useJvChecks } from '@/hooks/useStock';
 import { overallBalance } from '@/utils/verifyMath';
 import { buildJvRows, downloadJvCsv, downloadJvExcel, JV_HEADERS } from '@/utils/jvExport';
+import { EmptyState } from '@/components/ui';
 import { formatQty } from '@/utils/dateUtils';
 
 export function Jv() {
@@ -168,16 +169,13 @@ export function Jv() {
       {/* Table */}
       {rows.length === 0 ? (
         <div className="card">
-          <div className="empty-state">
-            <div className="empty-icon"><CheckCheck size={22} /></div>
-            <div>
-              <p className="text-sm font-semibold text-dark-200">JV khali hai</p>
-              <p className="text-2xs text-dark-500 mt-1.5 max-w-xs mx-auto leading-relaxed">
-                Jab aap batch verification me koi change karenge (batch / godown / qty), wo yahan JV row ban jayega.
-              </p>
-            </div>
+          <EmptyState
+            icon={CheckCheck}
+            title="JV khali hai"
+            note="Batch verification me koi change karenge (batch / godown / qty) to wo yahan JV row ban jayega."
+          >
             <button onClick={() => navigate('/verify')} className="btn-secondary btn-sm">Verification kholein</button>
-          </div>
+          </EmptyState>
         </div>
       ) : (
         <div className="card !p-0 overflow-hidden">

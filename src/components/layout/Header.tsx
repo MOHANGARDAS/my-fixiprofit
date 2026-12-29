@@ -1,7 +1,7 @@
 import { useLocation, useNavigate } from 'react-router-dom';
 import { PackageCheck, Settings2 } from 'lucide-react';
 
-export function pageTitle(pathname: string): string {
+function pageTitle(pathname: string): string {
   if (pathname === '/') return 'Overview';
   if (pathname === '/items') return 'Stock Items';
   if (pathname === '/items/new') return 'Add Item';

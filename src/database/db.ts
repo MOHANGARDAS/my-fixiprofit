@@ -42,9 +42,7 @@ export class StockVerifyDB extends Dexie {
 
 export const db = new StockVerifyDB();
 
-// ============================================================
 // Item service
-// ============================================================
 export const itemService = {
   async add(data: Omit<Item, 'id' | 'createdAt' | 'updatedAt' | 'nameKey'> & { nameKey?: string }): Promise<number> {
     const now = new Date().toISOString();
@@ -92,9 +90,7 @@ export const itemService = {
   },
 };
 
-// ============================================================
 // Count session service (physical verification)
-// ============================================================
 export const sessionService = {
   /** Create a new session snapshotting the current item list */
   async create(name?: string, scopeGroup?: string): Promise<number> {
@@ -146,29 +142,7 @@ export const sessionService = {
     if (existing) await db.countEntries.delete(existing.id!);
   },
 
-  /** Recompute live progress for an in-progress session */
-  async refreshProgress(sessionId: number): Promise<CountSession | undefined> {
-    const session = await db.sessions.get(sessionId);
-    if (!session || session.status !== 'in_progress') return session;
-    const entries = await db.countEntries.where('sessionId').equals(sessionId).toArray();
-    const countedItems = entries.length;
-    let matched = 0, shortage = 0, excess = 0, totalDiff = 0;
-    for (const e of entries) {
-      totalDiff += e.diffQty;
-      if (e.diffQty === 0) matched++;
-      else if (e.diffQty < 0) shortage++;
-      else excess++;
-    }
-    const patch: Partial<CountSession> = { countedItems, matchedItems: matched, shortageItems: shortage, excessItems: excess, totalDiffQty: totalDiff };
-    await db.sessions.update(sessionId, patch);
-    return db.sessions.get(sessionId);
-  },
-
-  /**
-   * Complete a session: physical count becomes the truth.
-   * Every counted item's systemQty is set to its countedQty and each change
-   * is logged to the adjustments audit trail - all in one transaction.
-   */
+  /** Complete: counted qty becomes book stock; har change adjustments me log. */
   async complete(sessionId: number): Promise<{ adjusted: number }> {
     const session = await db.sessions.get(sessionId);
     if (!session) throw new Error('Session not found');
@@ -234,18 +208,8 @@ export const sessionService = {
     });
   },
 
-  async delete(sessionId: number): Promise<void> {
-    await db.transaction('rw', db.sessions, db.countEntries, async () => {
-      const entries = await db.countEntries.where('sessionId').equals(sessionId).toArray();
-      await db.countEntries.bulkDelete(entries.map(e => e.id!).filter(Boolean));
-      await db.sessions.delete(sessionId);
-    });
-  },
 };
 
-// ============================================================
-// Tally import service
-// ============================================================
 
 /** Merge duplicate item names (same item can appear twice in exports) - quantities add up */
 function consolidateParsed(parsed: ParsedTallyItem[]): ParsedTallyItem[] {
@@ -339,12 +303,7 @@ export const importService = {
     return { itemCount: items.length, totalQty: items.reduce((s, i) => s + i.systemQty, 0) };
   },
 
-  /**
-   * Merge mode: match by normalized name.
-   * - matched   -> systemQty refreshed from Tally (Tally is the book-stock truth)
-   * - new       -> added
-   * In-app only items (not in Tally) are kept untouched.
-   */
+  /** Merge by name: matched -> qty refresh, naya -> add, app-only items untouched. */
   async merge(parsedRaw: ParsedTallyItem[], fileName: string): Promise<{ itemCount: number; newItems: number; updatedItems: number }> {
     const now = new Date().toISOString();
     const parsed = consolidateParsed(parsedRaw);
@@ -402,9 +361,7 @@ export const importService = {
   },
 };
 
-// ============================================================
 // Batch-level physical verification + JV register
-// ============================================================
 const todayStr = () => {
   const d = new Date();
   const m = `${d.getMonth() + 1}`.padStart(2, '0');
@@ -428,27 +385,32 @@ export function jvOfCheck(c: BatchCheck) {
   };
 }
 
+/** Shared base of a verification row for one Tally line */
+const checkBase = (b: StockBatch, date: string): BatchCheck => ({
+  batchId: b.id!,
+  itemId: b.itemId,
+  code: b.itemName,
+  tallyBatch: b.batch,
+  tallyLocation: b.location,
+  tallyQty: b.qty,
+  status: 'matched',
+  batchChanged: false,
+  locationChanged: false,
+  qtyChanged: false,
+  date,
+  checkedAt: new Date().toISOString(),
+});
+
+async function putCheck(row: BatchCheck, existing?: BatchCheck): Promise<void> {
+  if (existing?.id != null) await db.batchChecks.update(existing.id, row);
+  else await db.batchChecks.add(row);
+}
+
 export const verifyService = {
-  /** Physical stock Tally ke barabar mila -> matched (koi bhi purana change hata do) */
+  /** Physical stock Tally ke barabar mila -> matched (purana change hata do) */
   async markMatched(batch: StockBatch): Promise<void> {
     const existing = await db.batchChecks.where('batchId').equals(batch.id!).first();
-    const now = new Date().toISOString();
-    const row: BatchCheck = {
-      batchId: batch.id!,
-      itemId: batch.itemId,
-      code: batch.itemName,
-      tallyBatch: batch.batch,
-      tallyLocation: batch.location,
-      tallyQty: batch.qty,
-      status: 'matched',
-      batchChanged: false,
-      locationChanged: false,
-      qtyChanged: false,
-      date: todayStr(),
-      checkedAt: now,
-    };
-    if (existing?.id != null) await db.batchChecks.update(existing.id, row);
-    else await db.batchChecks.add(row);
+    await putCheck(checkBase(batch, todayStr()), existing);
   },
 
   /** Physical me kuch alag mila -> changed row (JV me jayegi) */
@@ -472,14 +434,8 @@ export const verifyService = {
     if (locationChanged && !nextLocation) return { ok: false, error: 'Physical godown/location khali nahi ho sakta.' };
 
     const existing = await db.batchChecks.where('batchId').equals(batch.id!).first();
-    const now = new Date().toISOString();
-    const row: BatchCheck = {
-      batchId: batch.id!,
-      itemId: batch.itemId,
-      code: batch.itemName,
-      tallyBatch: batch.batch,
-      tallyLocation: batch.location,
-      tallyQty: batch.qty,
+    await putCheck({
+      ...checkBase(batch, existing?.date ?? todayStr()),
       status: 'changed',
       newBatch: batchChanged ? nextBatch : undefined,
       newLocation: locationChanged ? nextLocation : undefined,
@@ -487,18 +443,11 @@ export const verifyService = {
       batchChanged,
       locationChanged,
       qtyChanged,
-      date: existing?.date ?? todayStr(),
-      checkedAt: now,
-    };
-    if (existing?.id != null) await db.batchChecks.update(existing.id, row);
-    else await db.batchChecks.add(row);
+    }, existing);
     return { ok: true };
   },
 
-  /**
-   * Physical me ek extra line mili (Tally me ye batch/godown nahi tha).
-   * Negative batchId se mark hoti hai taaki StockBatch.id se clash na ho.
-   */
+  /** Physical-only line (Tally me nahi thi). Negative batchId = StockBatch.id se clash nahi. */
   async addPhysicalLine(
     item: { id?: number; name: string },
     data: { batch: string; location: string; qty: number }
@@ -552,15 +501,8 @@ export const verifyService = {
     }
     return rows.length;
   },
-
-  async clearAll(): Promise<void> {
-    await db.batchChecks.clear();
-  },
 };
 
-// ============================================================
-// Full backup export / import (Drive + JSON)
-// ============================================================
 export interface FullBackup {
   items: Item[];
   tallyImports: TallyImportRecord[];
@@ -608,9 +550,7 @@ export async function importAllData(data: FullBackup): Promise<{ items: number }
   return { items: data.items?.length ?? 0 };
 }
 
-// ============================================================
 // Excel on-demand generation (used by Settings download + Drive backup)
-// ============================================================
 export async function generateExcelOnDemand(): Promise<{ blob: Blob; name: string; generatedAt: string } | null> {
   try {
     const { generateExcel } = await import('@/utils/inventoryExport');

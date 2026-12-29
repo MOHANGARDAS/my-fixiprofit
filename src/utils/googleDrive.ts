@@ -1,9 +1,9 @@
-// Google Drive Backup Service - Simple, WhatsApp-style
-// NOTE: Google access tokens expire after ~1 hour. Every Drive call goes
-// through apiCall() which auto-recovers from 401 (expired token) by silently
-// refreshing the token once and retrying the request.
-const DEFAULT_CLIENT_ID = '60102706527-qmh7shod0emgocefv6nb6uga8vpp90n9.apps.googleusercontent.com';
+// Drive backup. Tokens expire in ~1h; apiCall() refreshes once on 401 and retries.
+const DEFAULT_CLIENT_ID =
+  (import.meta.env?.VITE_GOOGLE_CLIENT_ID as string | undefined) ||
+  '60102706527-qmh7shod0emgocefv6nb6uga8vpp90n9.apps.googleusercontent.com';
 const SCOPES = 'https://www.googleapis.com/auth/drive.file';
+const FILE_ACCESS_MSG = 'File access nahi mila. File dobara Drive picker se select karein.';
 const APP_FOLDER_NAME = 'StockVerify_Backup';
 const TOKEN_KEY = 'stockverify_google_token';
 const TOKEN_EXPIRY_KEY = 'stockverify_google_token_expiry';
@@ -11,7 +11,6 @@ const TOKEN_EXPIRY_KEY = 'stockverify_google_token_expiry';
 let tokenClient: any = null;
 let accessToken: string | null = null;
 let appFolderId: string | null = null;
-let gisLoaded = false;
 // Last Drive API failure detail (HTTP status etc.) - surfaced in UI for debugging
 let lastDriveError: string | null = null;
 
@@ -49,7 +48,7 @@ function clearToken(): void {
 
 async function loadGIS(): Promise<boolean> {
   if (typeof window === 'undefined') return false;
-  if ((window as any).google?.accounts?.oauth2) { gisLoaded = true; return true; }
+  if ((window as any).google?.accounts?.oauth2) return true;
   return new Promise((resolve) => {
     const id = 'gis-script';
     if (document.getElementById(id)) {
@@ -58,7 +57,6 @@ async function loadGIS(): Promise<boolean> {
       const timer = setInterval(() => {
         if ((window as any).google?.accounts?.oauth2) {
           clearInterval(timer);
-          gisLoaded = true;
           resolve(true);
         } else if (Date.now() - start > 5000) {
           clearInterval(timer);
@@ -70,7 +68,7 @@ async function loadGIS(): Promise<boolean> {
     const s = document.createElement('script');
     s.id = id; s.src = 'https://accounts.google.com/gsi/client';
     s.async = true; s.defer = true;
-    s.onload = () => { gisLoaded = true; resolve(true); };
+    s.onload = () => resolve(true);
     s.onerror = () => resolve(false);
     document.head.appendChild(s);
   });
@@ -240,9 +238,7 @@ export const googleDriveService = {
       if (!ok) return 'auth';
     }
     try {
-      // JSON is the REAL backup (restore uses it) - it must upload.
-      // Excel/CSV are human-readable extras: uploaded best-effort, they must
-      // never block or fail the actual data backup.
+      // JSON = real backup (must upload); Excel/CSV best-effort extras.
       const uploads: Promise<boolean>[] = [
         uploadFile('StockVerify_Latest.json', 'application/json', jsonData),
       ];
@@ -278,12 +274,11 @@ export const googleDriveService = {
     return accessToken!;
   },
 
-  // Download any Drive file the token has access to (e.g. a file picked via
-  // Google Picker). Native Google Sheets are exported as .xlsx.
+  // Downloads any file the token can read; Google Sheets exported as .xlsx.
   async downloadFileById(fileId: string): Promise<{ blob: Blob; name: string; mimeType: string }> {
     const metaRes = await apiCall(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?fields=name,mimeType`);
     if (metaRes.status === 404 || metaRes.status === 403) {
-      throw new Error('File access nahi mila. File dobara Drive picker se select karein.');
+      throw new Error(FILE_ACCESS_MSG);
     }
     if (!metaRes.ok) throw new Error(`Drive file info fail (HTTP ${metaRes.status})`);
     const meta = await metaRes.json();
@@ -294,7 +289,7 @@ export const googleDriveService = {
     }
     const res = await apiCall(url);
     if (res.status === 404 || res.status === 403) {
-      throw new Error('File access nahi mila. File dobara Drive picker se select karein.');
+      throw new Error(FILE_ACCESS_MSG);
     }
     if (!res.ok) throw new Error(`Drive download fail (HTTP ${res.status})`);
     const blob = await res.blob();

@@ -3,10 +3,6 @@ import { db } from '@/database/db';
 import { nameKeyOf } from '@/database/db';
 import type { Item, CountSession, CountEntry, StockAdjustment, TallyImportRecord, StockBatch, BatchCheck } from '@/types';
 
-// ============================================================
-// Live data hooks (Dexie observables) for the inventory app
-// ============================================================
-
 export function useItems(search?: string, group?: string) {
   return useLiveQuery(async () => {
     let items: Item[] = await db.items.toArray();
@@ -44,30 +40,16 @@ export function useItem(id: number | undefined): Item | undefined {
 export function useStats() {
   return useLiveQuery(async () => {
     const items = await db.items.toArray();
-    const sessions = await db.sessions.toArray();
     const lastImport = await db.tallyImports.orderBy('importedAt').reverse().first();
-    const activeSession = sessions
-      .filter(s => s.status === 'in_progress')
-      .sort((a, b) => b.startedAt.localeCompare(a.startedAt))[0];
-    const completedSessions = sessions.filter(s => s.status === 'completed').length;
-
-    let totalQty = 0, totalValue = 0, neverCounted = 0;
-    for (const i of items) {
-      totalQty += i.systemQty || 0;
-      totalValue += (i.systemQty || 0) * (i.rate || 0);
-      if (i.lastCountedAt == null) neverCounted++;
-    }
+    let totalQty = 0;
+    for (const i of items) totalQty += i.systemQty || 0;
     return {
       totalItems: items.length,
       totalQty,
-      totalValue,
-      neverCounted,
-      completedSessions,
-      activeSession: activeSession ?? null,
       lastImport: lastImport ?? null,
       hasData: items.length > 0,
     };
-  }, [], { totalItems: 0, totalQty: 0, totalValue: 0, neverCounted: 0, completedSessions: 0, activeSession: null, lastImport: null, hasData: false });
+  }, [], { totalItems: 0, totalQty: 0, lastImport: null as TallyImportRecord | null, hasData: false });
 }
 
 export function useSessions(): CountSession[] {

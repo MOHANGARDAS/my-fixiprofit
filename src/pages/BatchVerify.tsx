@@ -10,11 +10,46 @@ import { useItem, useItemBatches, useItemChecks } from '@/hooks/useStock';
 import { verifyService } from '@/database/db';
 import { balanceOf } from '@/utils/verifyMath';
 import { formatQty, formatDateTime } from '@/utils/dateUtils';
+import { EmptyState } from '@/components/ui';
 import type { BatchCheck, StockBatch } from '@/types';
 
 type EditState = { batch: string; location: string; qty: string };
 
 const EMPTY_NEW: EditState = { batch: '', location: '', qty: '' };
+
+const rowTone = (changed: boolean, matched: boolean) =>
+  changed ? 'border-amber-500/30 bg-amber-500/[0.05]'
+    : matched ? 'border-primary-500/25 bg-primary-500/[0.05]'
+      : 'border-dark-700 bg-dark-800';
+
+const iconTone = (changed: boolean, matched: boolean) =>
+  changed ? 'bg-amber-500/10 border-amber-500/20 text-amber-300'
+    : matched ? 'bg-primary-500/12 border-primary-500/25 text-primary-300'
+      : 'bg-dark-700/60 border-dark-700 text-dark-400';
+
+const diffTone = (status: 'matched' | 'short' | 'excess') =>
+  status === 'matched' ? 'text-dark-400' : status === 'short' ? 'text-red-400' : 'text-sky-300';
+
+function Field({
+  label, value, onChange, placeholder, mono, hint,
+}: {
+  label: string; value: string; onChange: (v: string) => void;
+  placeholder?: string; mono?: boolean; hint?: string;
+}) {
+  return (
+    <div>
+      <label className="input-label">{label}</label>
+      <input
+        value={value}
+        onChange={e => onChange(e.target.value)}
+        placeholder={placeholder}
+        inputMode={label.toLowerCase().includes('qty') ? 'decimal' : undefined}
+        className={`input-field h-10 text-[13px] ${mono ? 'font-mono' : ''}`}
+      />
+      {hint && <p className="input-hint">{hint}</p>}
+    </div>
+  );
+}
 
 export function BatchVerify() {
   const navigate = useNavigate();
@@ -144,11 +179,9 @@ export function BatchVerify() {
   if (itemId == null || Number.isNaN(itemId)) {
     return (
       <div className="card">
-        <div className="empty-state">
-          <div className="empty-icon"><Search size={22} /></div>
-          <p className="text-sm font-semibold text-dark-200">Item nahi mila</p>
+        <EmptyState icon={Search} title="Item nahi mila">
           <button onClick={() => navigate('/verify')} className="btn-secondary btn-sm">Wapas search</button>
-        </div>
+        </EmptyState>
       </div>
     );
   }
@@ -192,10 +225,7 @@ export function BatchVerify() {
               </div>
               <div>
                 <p className="label-xs">Difference</p>
-                <p className={`text-xl font-bold font-mono tabular-nums leading-none mt-1 ${
-                  balance.status === 'matched' ? 'text-dark-500'
-                    : balance.status === 'short' ? 'text-red-400' : 'text-sky-300'
-                }`}>
+                <p className={`text-xl font-bold font-mono tabular-nums leading-none mt-1 ${diffTone(balance.status)}`}>
                   {balance.status === 'matched' ? '0' : balance.status === 'short' ? `-${formatQty(balance.short)}` : `+${formatQty(balance.excess)}`}
                 </p>
               </div>
@@ -265,33 +295,10 @@ export function BatchVerify() {
                 Jo batch / godown Tally me hi nahi tha. Ye qty overall me add hogi — shortage cover karne ke liye.
               </p>
               <div className="grid grid-cols-2 gap-2 mt-2.5">
-                <div>
-                  <label className="input-label">Batch</label>
-                  <input
-                    value={newLine.batch}
-                    onChange={e => setNewLine(v => ({ ...v, batch: e.target.value }))}
-                    placeholder="MR-1234"
-                    className="input-field h-10 text-[13px] font-mono"
-                  />
-                </div>
-                <div>
-                  <label className="input-label">Godown</label>
-                  <input
-                    value={newLine.location}
-                    onChange={e => setNewLine(v => ({ ...v, location: e.target.value }))}
-                    placeholder="W1-D9"
-                    className="input-field h-10 text-[13px] font-mono"
-                  />
-                </div>
+                <Field label="Batch" mono value={newLine.batch} onChange={v => setNewLine(s2 => ({ ...s2, batch: v }))} placeholder="MR-1234" />
+                <Field label="Godown" mono value={newLine.location} onChange={v => setNewLine(s2 => ({ ...s2, location: v }))} placeholder="W1-D9" />
                 <div className="col-span-2">
-                  <label className="input-label">Qty</label>
-                  <input
-                    value={newLine.qty}
-                    onChange={e => setNewLine(v => ({ ...v, qty: e.target.value }))}
-                    inputMode="decimal"
-                    placeholder="2"
-                    className="input-field h-10 text-[13px] font-mono"
-                  />
+                  <Field label="Qty" mono value={newLine.qty} onChange={v => setNewLine(s2 => ({ ...s2, qty: v }))} placeholder="2" />
                 </div>
               </div>
               {newError && (
@@ -330,20 +337,10 @@ export function BatchVerify() {
               return (
                 <div
                   key={b.id}
-                  className={`rounded-xl border transition-colors duration-200 overflow-hidden ${
-                    changed
-                      ? 'border-amber-500/30 bg-amber-500/[0.05]'
-                      : matched
-                        ? 'border-primary-500/25 bg-primary-500/[0.05]'
-                        : 'border-dark-700 bg-dark-800'
-                  }`}
+                  className={`rounded-xl border transition-colors duration-200 overflow-hidden ${rowTone(changed, matched)}`}
                 >
                   <div className="flex items-center gap-2.5 px-3 py-2.5">
-                    <span className={`w-8 h-8 rounded-lg grid place-items-center border shrink-0 ${
-                      changed ? 'bg-amber-500/10 border-amber-500/20 text-amber-300'
-                        : matched ? 'bg-primary-500/12 border-primary-500/25 text-primary-300'
-                          : 'bg-dark-700/60 border-dark-700 text-dark-400'
-                    }`}>
+                    <span className={`w-8 h-8 rounded-lg grid place-items-center border shrink-0 ${iconTone(changed, matched)}`}>
                       {matched ? <Check size={15} />
                         : changed ? <Pencil size={13} />
                           : <Barcode size={14} />}
@@ -427,44 +424,32 @@ export function BatchVerify() {
                   {isEditing && (
                     <div className="px-3 pb-3 pt-1 border-t border-dark-700/70 animate-fadeIn">
                       <div className="grid grid-cols-2 gap-2 mt-2">
-                        <div>
-                          <label className="input-label">Batch (physical)</label>
-                          <input
-                            value={draft.batch}
-                            onChange={e => setDraft(d => ({ ...d, batch: e.target.value }))}
-                            placeholder={b.batch || 'batch code'}
-                            className="input-field h-10 text-[13px] font-mono"
-                          />
-                          {draft.batch !== b.batch && (
-                            <p className="input-hint">Tally: <span className="font-mono">{b.batch || '(no batch)'}</span></p>
-                          )}
-                        </div>
-                        <div>
-                          <label className="input-label">Godown (physical)</label>
-                          <input
-                            value={draft.location}
-                            onChange={e => setDraft(d => ({ ...d, location: e.target.value }))}
-                            placeholder={b.location || 'location'}
-                            className="input-field h-10 text-[13px] font-mono"
-                          />
-                          {draft.location !== b.location && (
-                            <p className="input-hint">Tally: <span className="font-mono">{b.location || '—'}</span></p>
-                          )}
-                        </div>
+                        <Field
+                          label="Batch (physical)"
+                          mono
+                          value={draft.batch}
+                          onChange={v => setDraft(d => ({ ...d, batch: v }))}
+                          placeholder={b.batch || 'batch code'}
+                          hint={draft.batch !== b.batch ? `Tally: ${b.batch || '(no batch)'}` : undefined}
+                        />
+                        <Field
+                          label="Godown (physical)"
+                          mono
+                          value={draft.location}
+                          onChange={v => setDraft(d => ({ ...d, location: v }))}
+                          placeholder={b.location || 'location'}
+                          hint={draft.location !== b.location ? `Tally: ${b.location || '—'}` : undefined}
+                        />
                         <div className="col-span-2">
-                          <label className="input-label">Qty (physical)</label>
-                          <input
+                          <Field
+                            label="Qty (physical)"
+                            mono
                             value={draft.qty}
-                            onChange={e => setDraft(d => ({ ...d, qty: e.target.value }))}
-                            inputMode="decimal"
-                            className="input-field h-10 text-[13px] font-mono"
+                            onChange={v => setDraft(d => ({ ...d, qty: v }))}
+                            hint={Number(draft.qty) !== b.qty
+                              ? `Tally: ${formatQty(b.qty)} · difference ${formatQty(Number(draft.qty) - b.qty)} (overall me adjust hoga)`
+                              : undefined}
                           />
-                          {Number(draft.qty) !== b.qty && (
-                            <p className="input-hint">
-                              Tally: <span className="font-mono">{formatQty(b.qty)}</span> · difference{' '}
-                              <span className="font-mono">{formatQty(Number(draft.qty) - b.qty)}</span> (overall me adjust hoga)
-                            </p>
-                          )}
                         </div>
                       </div>
 
@@ -524,13 +509,11 @@ export function BatchVerify() {
 
             {batches.length === 0 && newLines.length === 0 && (
               <div className="card">
-                <div className="empty-state">
-                  <div className="empty-icon"><Layers size={22} /></div>
-                  <div>
-                    <p className="text-sm font-semibold text-dark-200">Is item ka batch breakdown nahi hai</p>
-                    <p className="text-2xs text-dark-500 mt-1.5">Sirf total qty import hui thi — koi godown/batch row nahi</p>
-                  </div>
-                </div>
+                <EmptyState
+                  icon={Layers}
+                  title="Is item ka batch breakdown nahi hai"
+                  note="Sirf total qty import hui thi — koi godown/batch row nahi"
+                />
               </div>
             )}
           </div>
@@ -604,9 +587,7 @@ export function BatchVerify() {
             </div>
             <div className="flex items-center justify-between mt-1 pt-1.5 border-t border-dark-700">
               <span className="text-[11px] text-dark-300 font-semibold">Difference</span>
-              <span className={`text-[12px] font-mono tabular-nums font-bold ${
-                balance.status === 'matched' ? 'text-dark-400' : balance.status === 'short' ? 'text-red-400' : 'text-sky-300'
-              }`}>
+              <span className={`text-[12px] font-mono tabular-nums font-bold ${diffTone(balance.status)}`}>
                 {diffLabel}
               </span>
             </div>
