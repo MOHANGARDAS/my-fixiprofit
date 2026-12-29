@@ -1,14 +1,7 @@
 import { googleDriveService, DriveAuthError } from './googleDrive';
 
-// ============================================================
-// Google Drive master-inventory import helpers
-//
-// The app's OAuth scope is drive.file - it can only see files the
-// app created (backups) plus files the user explicitly picked via
-// the Google Picker. So the "master inventory" file on the user's
-// Drive must be selected once through the Picker; afterwards the
-// file ID is remembered and can be re-imported with one tap.
-// ============================================================
+// Drive master-file import. Scope is drive.file: only app-created files and
+// files picked once via the Google Picker, so the file id is remembered.
 
 const MASTER_FILE_KEY = 'stockverify_master_file';
 
@@ -32,10 +25,6 @@ export function getSavedMasterFile(): DriveSourceFile | null {
 
 export function saveMasterFile(id: string, name: string): void {
   localStorage.setItem(MASTER_FILE_KEY, JSON.stringify({ id, name, savedAt: new Date().toISOString() }));
-}
-
-export function clearMasterFile(): void {
-  localStorage.removeItem(MASTER_FILE_KEY);
 }
 
 // ---------- Google Picker ----------
@@ -76,11 +65,7 @@ const PICKER_MIME_TYPES = [
   'application/vnd.google-apps.spreadsheet', // native Google Sheet
 ].join(',');
 
-/**
- * Opens the Google Drive Picker (spreadsheet/csv files only).
- * Resolves with the picked file, or null if the user cancelled.
- * Throws DriveAuthError if the Google session needs manual reconnect.
- */
+/** Opens the Drive Picker (spreadsheets/CSV only). null = user cancelled. */
 export async function pickDriveFile(): Promise<PickedFile | null> {
   const token = await googleDriveService.getToken();
   const loaded = await loadPickerScript();

@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Layout } from '@/components/layout/Layout';
 import { BackupProvider } from '@/context/BackupContext';
+import { Loading } from '@/components/ui';
 
 const Home = lazy(() => import('@/pages/Home').then(m => ({ default: m.Home })));
 const Items = lazy(() => import('@/pages/Items').then(m => ({ default: m.Items })));
@@ -16,20 +17,12 @@ const Jv = lazy(() => import('@/pages/Jv').then(m => ({ default: m.Jv })));
 const History = lazy(() => import('@/pages/History').then(m => ({ default: m.History })));
 const Settings = lazy(() => import('@/pages/Settings').then(m => ({ default: m.Settings })));
 
-function LoadingFallback() {
-  return (
-    <div className="flex items-center justify-center py-20">
-      <div className="w-8 h-8 border-2 border-primary-500 border-t-transparent rounded-full animate-spin" />
-    </div>
-  );
-}
-
 export default function App() {
   return (
     <BackupProvider>
       <BrowserRouter>
         <Layout>
-          <Suspense fallback={<LoadingFallback />}>
+          <Suspense fallback={<Loading />}>
             <Routes>
               <Route path="/" element={<Home />} />
               <Route path="/items" element={<Items />} />

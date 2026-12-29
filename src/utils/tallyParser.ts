@@ -1,26 +1,10 @@
 import ExcelJS from 'exceljs';
 
-// ============================================================
-// Stock file parser (CSV / XLSX / XLS)
-//
-// Supported shapes:
-//   1. "Stock Summary" (batch + location wise)  <-- main format
-//        A                        B                C          D       E
-//        (blank)                  (blank)          Quantity   Rate    Value
-//        ITEM NAME                <location*>      31         5134    159167   <- item total row
-//        BATCH CODE               W2-C28-05        1          6463    6463     <- batch row
-//        BATCH CODE               W1-D10-30        2          6654    13308    <- batch row
-//        (blank)                  WH-01 Bhiwandi   31         5134    159167   <- location row (no batch)
-//        Grand Total              (blank)          364325     (blank) 136860570
-//      * B on the item row is a stray godown value - it is NOT a batch line,
-//        so it must never be imported as stock (it would double the quantity).
-//
-//   2. Tally Excel export with the name duplicated in A:B
-//        ITEM NAME | ITEM NAME | qty | rate | value
-//        batch     | godown    | qty | rate | value   (sub row)
-//
-//   3. Simple flat file: Stock Item | Quantity | Rate | Value
-// ============================================================
+// Stock file parser (CSV / XLSX / XLS). Shapes:
+//  1. Stock Summary (main): item total row, then batch rows, then location rows,
+//     then Grand Total. Column B on the item row is a stray godown, never stock.
+//  2. Tally export with the name duplicated in A:B (item row + batch sub-rows).
+//  3. Flat file: Stock Item | Quantity | Rate | Value.
 
 export interface ParsedBatch {
   /** Batch code ("" when the item has no batch tracking - location-only row) */

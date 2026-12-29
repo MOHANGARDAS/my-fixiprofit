@@ -4,6 +4,7 @@ import { motion } from 'framer-motion';
 import { Search, Plus, PackageX, ScanSearch, Package, X, Sigma, Pencil, Layers } from 'lucide-react';
 import { useItems, useGroups } from '@/hooks/useStock';
 import { formatQty } from '@/utils/dateUtils';
+import { EmptyState } from '@/components/ui';
 
 export function Items() {
   const navigate = useNavigate();
@@ -121,27 +122,20 @@ export function Items() {
 
         {items.length === 0 && (
           <div className="card">
-            <div className="empty-state">
-              <div className="empty-icon">
-                {search || group ? <PackageX size={24} /> : <Package size={24} />}
-              </div>
-              <div>
-                <p className="text-sm font-semibold text-white">
-                  {search || group ? 'Koi item match nahi hua' : 'Stock list khali hai'}
-                </p>
-                <p className="text-xs text-dark-400 mt-1.5 max-w-xs mx-auto leading-relaxed">
-                  {search || group
-                    ? 'Search ya group filter change karke dekhein.'
-                    : 'Tally se import karein ya manually item add karein.'}
-                </p>
-              </div>
+            <EmptyState
+              icon={search || group ? PackageX : Package}
+              title={search || group ? 'Koi item match nahi hua' : 'Stock list khali hai'}
+              note={search || group
+                ? 'Search ya group filter change karke dekhein.'
+                : 'Tally se import karein ya manually item add karein.'}
+            >
               {!search && !group && (
                 <div className="flex gap-2 pt-1">
                   <button onClick={() => navigate('/settings')} className="btn-primary btn-sm">Settings → Import</button>
                   <button onClick={() => navigate('/items/new')} className="btn-secondary btn-sm">Add Item</button>
                 </div>
               )}
-            </div>
+            </EmptyState>
           </div>
         )}
       </div>

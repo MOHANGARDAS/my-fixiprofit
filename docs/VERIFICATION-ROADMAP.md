@@ -385,3 +385,26 @@ Phase 4 (evidence)                 1 din
 - Tally XML voucher import: `ENVELOPE/TALLYMESSAGE/VOUCHER`, `ALLINVENTORYENTRIES.LIST`, `BATCHALLOCATIONS.LIST` (GODOWNNAME/BATCHNAME), debit = negative amount; TallyPrime `Alt+O > Import` + mapping templates.
 - Baaki (stock-count SOP, GST 17(5)(h)/Rule 56(2)/Sec 36, storage eviction, Dexie Cloud) — section 7/3 me already cited.
 - Performance numbers: is repo ke apne Dexie schema par chalaye gaye (fake-indexeddb), 29-12-2026.
+
+## 9. Cleanup pass — kya hataya (branch `arena/0a35f2ce`)
+
+Sirf dead / duplicate / faltu cheez hatayi — koi behaviour change nahi (build + parser test + verifyService smoke test pass).
+
+**Code**
+- `tsc` me `noUnusedLocals` / `noUnusedParameters` ON — aage dead code compile par hi pakda jayega.
+- Dead exports hataye: `formatCurrency`, `timeAgo`, `clearMasterFile`, `useStats` ka bhaari batch/check loading.
+- Dead service methods hataye: `sessionService.refreshProgress`, `sessionService.delete`, `verifyService.clearAll`.
+- Duplicate UI → ek jagah: `EmptyState` + `Loading` (`src/components/ui.tsx`), Settings quick-links, TallyImport import-mode cards, `verifyService` ka row builder (`checkBase`/`putCheck`), BackupContext ke dynamic imports.
+- BackupContext ka 2 AM backup timer ab self-rescheduling — pehle har mount par ek interval leak hota tha.
+- Andar hi use hone wale symbols se `export` hataya (`round2`, `lineDelta`, `generateItemsCSV`, `jvRowToCells`, ...).
+
+**CSS / config**
+- Dead classes: `.card-flat`, `.surface-raised`, `.divider`, `.value-lg`, `.value-md`, `.list-row`, `.skeleton`, `.sheet` + `shimmer`/`slideUp`/`popIn` keyframes.
+- Tailwind me unused color tokens (`accent.*`, `primary` 50/100/700–950, `dark-50/950`), shadows, `spacing.safe` hataye.
+- `package.json`: 4 `workbox-*` devDeps (vite-plugin-pwa khud laata hai) hataye.
+- `vite.config.ts`: 8 icon entries → 2 (192 / 512 maskable), 6 unused PNGs delete, `favicon.ico` (file hi nahi thi) `includeAssets` se hata.
+
+**Docs**
+- `DEPLOYMENT_GUIDE.md` (398 L, purana workflow) delete; `README.md` 121 → 44 L, ab batch-verification flow batata hai.
+
+**Abhi bhi bacha hua (ye cleanup me nahi kiya, isliye):** count-session feature (`CountSessions/CountActive/CountReview` + `sessionService` ~700 L) — code "used" hai (Settings → Count Sessions se chalta hai), par duplicate verification hai. Delete karna product decision hai: Section 5, Q2.

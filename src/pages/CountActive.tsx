@@ -3,11 +3,12 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Search, ArrowLeft, Check, X, AlertTriangle, CheckCircle2, Package,
-  ClipboardCheck, Ban,
+  ClipboardCheck,
 } from 'lucide-react';
 import { useSessionData, useSession } from '@/hooks/useStock';
 import { sessionService, nameKeyOf } from '@/database/db';
 import { formatQty } from '@/utils/dateUtils';
+import { Loading } from '@/components/ui';
 
 type Tab = 'pending' | 'counted';
 
@@ -80,9 +81,7 @@ export function CountActive() {
 
   if (session == null) {
     return (
-      <div className="flex items-center justify-center py-20">
-        <div className="w-8 h-8 border-2 border-primary-500 border-t-transparent rounded-full animate-spin" />
-      </div>
+      <Loading />
     );
   }
 

@@ -10,6 +10,12 @@ import {
 import { useBackup } from '@/context/BackupContext';
 import { db } from '@/database/db';
 
+const quickLinks = [
+  { path: '/import', icon: Upload, label: 'Tally Import', hint: 'Excel / CSV / Drive' },
+  { path: '/jv', icon: FileSpreadsheet, label: 'JV Register', hint: 'Physical differences' },
+  { path: '/count', icon: ClipboardCheck, label: 'Count Sessions', hint: 'Full / physical' },
+];
+
 export function Settings() {
   const navigate = useNavigate();
   const {
@@ -128,38 +134,19 @@ export function Settings() {
         </div>
 
         <div className="grid gap-2 sm:grid-cols-3">
-          <button
-            onClick={() => navigate('/import')}
-            className="flex items-center gap-2 p-3 rounded-xl border border-dark-700 bg-dark-900/50 hover:border-primary-500/40 transition-colors text-left"
-          >
-            <Upload size={15} className="text-primary-300 shrink-0" />
-            <div className="min-w-0">
-              <p className="text-xs font-semibold text-white">Tally Import</p>
-              <p className="text-[10px] text-dark-500">Excel / CSV / Drive</p>
-            </div>
-          </button>
-
-          <button
-            onClick={() => navigate('/jv')}
-            className="flex items-center gap-2 p-3 rounded-xl border border-dark-700 bg-dark-900/50 hover:border-primary-500/40 transition-colors text-left"
-          >
-            <FileSpreadsheet size={15} className="text-primary-300 shrink-0" />
-            <div className="min-w-0">
-              <p className="text-xs font-semibold text-white">JV Register</p>
-              <p className="text-[10px] text-dark-500">Physical differences</p>
-            </div>
-          </button>
-
-          <button
-            onClick={() => navigate('/count')}
-            className="flex items-center gap-2 p-3 rounded-xl border border-dark-700 bg-dark-900/50 hover:border-primary-500/40 transition-colors text-left"
-          >
-            <ClipboardCheck size={15} className="text-primary-300 shrink-0" />
-            <div className="min-w-0">
-              <p className="text-xs font-semibold text-white">Count Sessions</p>
-              <p className="text-[10px] text-dark-500">Full/physical</p>
-            </div>
-          </button>
+          {quickLinks.map(l => (
+            <button
+              key={l.path}
+              onClick={() => navigate(l.path)}
+              className="flex items-center gap-2 p-3 rounded-xl border border-dark-700 bg-dark-900/50 hover:border-primary-500/40 transition-colors text-left"
+            >
+              <l.icon size={15} className="text-primary-300 shrink-0" />
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-white">{l.label}</p>
+                <p className="text-[10px] text-dark-500">{l.hint}</p>
+              </div>
+            </button>
+          ))}
         </div>
       </div>
 

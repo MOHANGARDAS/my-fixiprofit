@@ -40,7 +40,7 @@ export async function generateJSON(): Promise<string> {
 // ============================================================
 // CSV - human readable stock list
 // ============================================================
-export function generateItemsCSV(items: Item[]): string {
+function generateItemsCSV(items: Item[]): string {
   const esc = (v: unknown) => {
     const s = safeText(v);
     return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;

@@ -34,6 +34,22 @@ function StatTile({ icon: Icon, value, label }: { icon: typeof Layers; value: st
   );
 }
 
+const MODES = [
+  {
+    id: 'replace' as const,
+    icon: Replace,
+    label: 'Replace all',
+    recommended: true,
+    note: 'Purani item list hategi, Tally ki fresh list aayegi. Batch verification aur JV register bhi reset honge.',
+  },
+  {
+    id: 'merge' as const,
+    icon: GitMerge,
+    label: 'Merge with existing',
+    note: 'Matching items ki qty Tally se refresh hogi, naye items add honge. Verification register phir bhi reset hoga.',
+  },
+];
+
 export function TallyImport() {
   const navigate = useNavigate();
   const { isGoogleConnected, connectGoogle } = useBackup();
@@ -522,44 +538,28 @@ export function TallyImport() {
               <h3 className="text-[13px] font-semibold text-white">Import mode</h3>
             </div>
 
-            <button
-              onClick={() => setMode('replace')}
-              className={`w-full flex items-start gap-3 p-3 rounded-xl border text-left transition-colors duration-200 ${
-                mode === 'replace'
-                  ? 'border-primary-500/[0.45] bg-primary-500/[0.07]'
-                  : 'border-dark-700 hover:bg-dark-700/30'
-              }`}
-            >
-              <Replace size={17} className={`mt-0.5 shrink-0 ${mode === 'replace' ? 'text-primary-300' : 'text-dark-500'}`} />
-              <div className="flex-1 min-w-0">
-                <p className="text-xs font-semibold text-white flex items-center gap-1.5 flex-wrap">
-                  Replace all
-                  <span className="chip chip-accent !py-0 !px-1.5">recommended</span>
-                </p>
-                <p className="text-2xs text-dark-400 mt-1 leading-relaxed">
-                  Purani item list hategi, Tally ki fresh list aayegi. Count sessions / adjustments reset ho jayenge.
-                </p>
-              </div>
-              {mode === 'replace' && <CheckCircle2 size={16} className="text-primary-300 shrink-0 mt-0.5" />}
-            </button>
-
-            <button
-              onClick={() => setMode('merge')}
-              className={`w-full flex items-start gap-3 p-3 rounded-xl border text-left transition-colors duration-200 ${
-                mode === 'merge'
-                  ? 'border-primary-500/[0.45] bg-primary-500/[0.07]'
-                  : 'border-dark-700 hover:bg-dark-700/30'
-              }`}
-            >
-              <GitMerge size={17} className={`mt-0.5 shrink-0 ${mode === 'merge' ? 'text-primary-300' : 'text-dark-500'}`} />
-              <div className="flex-1 min-w-0">
-                <p className="text-xs font-semibold text-white">Merge with existing</p>
-                <p className="text-2xs text-dark-400 mt-1 leading-relaxed">
-                  Matching items ki qty Tally se refresh hogi, naye items add honge. Baaki data (adjustments, sessions) safe.
-                </p>
-              </div>
-              {mode === 'merge' && <CheckCircle2 size={16} className="text-primary-300 shrink-0 mt-0.5" />}
-            </button>
+            {MODES.map(m => {
+              const active = mode === m.id;
+              return (
+                <button
+                  key={m.id}
+                  onClick={() => setMode(m.id)}
+                  className={`w-full flex items-start gap-3 p-3 rounded-xl border text-left transition-colors duration-200 ${
+                    active ? 'border-primary-500/[0.45] bg-primary-500/[0.07]' : 'border-dark-700 hover:bg-dark-700/30'
+                  }`}
+                >
+                  <m.icon size={17} className={`mt-0.5 shrink-0 ${active ? 'text-primary-300' : 'text-dark-500'}`} />
+                  <div className="flex-1 min-w-0">
+                    <p className="text-xs font-semibold text-white flex items-center gap-1.5 flex-wrap">
+                      {m.label}
+                      {m.recommended && <span className="chip chip-accent !py-0 !px-1.5">recommended</span>}
+                    </p>
+                    <p className="text-2xs text-dark-400 mt-1 leading-relaxed">{m.note}</p>
+                  </div>
+                  {active && <CheckCircle2 size={16} className="text-primary-300 shrink-0 mt-0.5" />}
+                </button>
+              );
+            })}
 
             {mode === 'merge' && (
               <div className="flex items-start gap-2 rounded-lg border border-amber-500/20 bg-amber-500/[0.07] p-2.5">

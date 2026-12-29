@@ -2,19 +2,9 @@
 @tailwind components;
 @tailwind utilities;
 
-/* ============================================================================
-   Stock Verify — design tokens
-   Dark-first, single accent, 1px borders instead of heavy shadows.
-   ========================================================================== */
 :root {
   --canvas: #0d141d;
-  --surface: #131c27;
-  --surface-raised: #1a2532;
-  --border: #22303f;
   --text: #eef3fa;
-  --text-muted: #8595ab;
-  --accent: #10b981;
-  --radius-card: 18px;
   --ring: rgba(16, 185, 129, 0.45);
 }
 
@@ -108,17 +98,8 @@
     background-color: #17212e;
   }
 
-  .card-flat {
-    @apply bg-dark-800 border border-dark-700 rounded-xl p-3;
-  }
-
   .stat-card {
     @apply bg-dark-800 border border-dark-700 rounded-2xl p-4 flex flex-col gap-1.5 relative overflow-hidden;
-  }
-
-  .surface-raised {
-    @apply bg-dark-800 border border-dark-700 rounded-2xl;
-    background-color: var(--surface-raised);
   }
 
   .glass {
@@ -127,27 +108,9 @@
     -webkit-backdrop-filter: saturate(150%) blur(14px);
   }
 
-  .sheet {
-    @apply bg-dark-800 border-t border-dark-700 rounded-t-3xl px-5 pt-3 pb-6;
-    box-shadow: var(--tw-shadow, 0 -24px 60px -30px rgba(0, 0, 0, 0.9));
-    animation: slideUp 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
-  }
-
-  .divider {
-    @apply h-px w-full bg-dark-700;
-  }
-
   /* ---------- Typography -------------------------------------------------- */
   .label-xs {
     @apply text-2xs font-semibold uppercase tracking-[0.08em] text-dark-500;
-  }
-
-  .value-lg {
-    @apply text-2xl font-bold tracking-tight text-white font-mono;
-  }
-
-  .value-md {
-    @apply text-lg font-bold tracking-tight text-white font-mono;
   }
 
   .num {
@@ -256,26 +219,6 @@
   .segment[data-active='true'] {
     @apply bg-dark-700 text-white;
     box-shadow: 0 1px 0 0 rgba(255, 255, 255, 0.05) inset;
-  }
-
-  /* ---------- Rows -------------------------------------------------------- */
-  .list-row {
-    @apply flex items-center gap-3 px-3 py-3 rounded-xl transition-colors duration-150;
-  }
-  .list-row:hover {
-    background-color: #17212e;
-  }
-
-  /* ---------- Loading ----------------------------------------------------- */
-  .skeleton {
-    @apply relative overflow-hidden bg-dark-700/70 rounded-lg;
-  }
-  .skeleton::after {
-    content: '';
-    @apply absolute inset-0;
-    transform: translateX(-100%);
-    background-image: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.06), transparent);
-    animation: shimmer 1.4s infinite;
   }
 
   .empty-state {

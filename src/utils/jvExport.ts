@@ -7,7 +7,7 @@ import type { BatchCheck } from '@/types';
  */
 export const JV_HEADERS = ['Date', 'Code', 'Batch', 'New Batch', 'Qty', 'Location', 'New Location'];
 
-export type JvCell = string | number;
+type JvCell = string | number;
 
 export interface JvRow {
   date: string;
@@ -39,7 +39,7 @@ export function buildJvRows(checks: BatchCheck[]): JvRow[] {
   });
 }
 
-export function jvRowToCells(r: JvRow): JvCell[] {
+function jvRowToCells(r: JvRow): JvCell[] {
   return [r.date, r.code, r.batch, r.newBatch, r.qty, r.location, r.newLocation];
 }
 
