@@ -91,17 +91,16 @@ export async function generateExcel(data?: { items: Item[]; adjustments: StockAd
   title.alignment = { horizontal: 'center', vertical: 'middle' };
   ws.getRow(1).height = 35;
 
-  ws.mergeCells('A2:H2');
+  ws.mergeCells('A2:G2');
   const sub = ws.getCell('A2');
   const totalQty = items.reduce((s, i) => s + safeNumber(i.systemQty), 0);
-  const totalValue = items.reduce((s, i) => s + safeNumber(i.systemQty) * safeNumber(i.rate), 0);
-  sub.value = `Generated: ${new Date().toLocaleString('en-IN')} | Items: ${items.length} | Total Qty: ${totalQty} | Stock Value: ₹${totalValue.toLocaleString('en-IN')}`;
+  sub.value = `Generated: ${new Date().toLocaleString('en-IN')} | Items: ${items.length} | Total Qty: ${totalQty}`;
   sub.font = { size: 10, color: { argb: 'FF94A3B8' } };
   sub.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E293B' } };
   sub.alignment = { horizontal: 'center', vertical: 'middle' };
   ws.getRow(2).height = 22;
 
-  const headerRow = ws.addRow(['#', 'Item Name', 'Group', 'Unit', 'System Qty', 'Rate (₹)', 'Stock Value (₹)', 'Last Counted']);
+  const headerRow = ws.addRow(['#', 'Item Name', 'Group', 'Unit', 'System Qty', 'Rate', 'Last Counted']);
   headerRow.eachCell((cell) => {
     cell.font = { size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
     cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF166534' } };
@@ -115,7 +114,7 @@ export async function generateExcel(data?: { items: Item[]; adjustments: StockAd
     const rate = safeNumber(item.rate);
     const row = ws.addRow([
       idx + 1, safeText(item.name), safeText(item.group), safeText(item.unit),
-      qty, rate || '', rate ? qty * rate : '', fmtDateTime(item.lastCountedAt),
+      qty, rate || '', fmtDateTime(item.lastCountedAt),
     ]);
     row.eachCell((cell, colNumber) => {
       cell.font = { size: 10 };
@@ -123,14 +122,11 @@ export async function generateExcel(data?: { items: Item[]; adjustments: StockAd
       cell.border = { bottom: { style: 'thin', color: { argb: 'FF334155' } } };
       cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: idx % 2 === 0 ? 'FF1E293B' : 'FF0F172A' } };
       if (colNumber === 5) cell.numFmt = '#,##0.##';
-      if (colNumber >= 6 && colNumber <= 7) {
-        cell.numFmt = '₹#,##0.##';
-        cell.alignment = { horizontal: 'right', vertical: 'middle' };
-      }
+      if (colNumber === 6) cell.numFmt = '#,##0.##';
     });
   });
 
-  ws.columns = [{ width: 5 }, { width: 38 }, { width: 18 }, { width: 8 }, { width: 12 }, { width: 12 }, { width: 14 }, { width: 20 }];
+  ws.columns = [{ width: 5 }, { width: 38 }, { width: 18 }, { width: 8 }, { width: 12 }, { width: 12 }, { width: 20 }];
 
   // ----- Sheet 2: Adjustments log -----
   const ws2 = workbook.addWorksheet('Adjustments', { properties: { tabColor: { argb: '3B82F6' } } });

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Search, Plus, PackageX, ScanSearch, Package, X, Sigma } from 'lucide-react';
+import { Search, Plus, PackageX, ScanSearch, Package, X, Sigma, Pencil, Layers } from 'lucide-react';
 import { useItems, useGroups } from '@/hooks/useStock';
 import { formatQty } from '@/utils/dateUtils';
 
@@ -66,10 +66,13 @@ export function Items() {
           const counted = item.lastCountedAt != null;
           const mismatch = counted && item.lastCountedQty !== item.systemQty;
           return (
-            <button
+            <div
               key={item.id}
-              onClick={() => navigate(`/items/${item.id}/edit`)}
-              className="card card-hover w-full text-left flex items-center gap-3 !py-2.5"
+              onClick={() => navigate(`/verify/item/${item.id}`)}
+              role="button"
+              tabIndex={0}
+              onKeyDown={e => { if (e.key === 'Enter') navigate(`/verify/item/${item.id}`); }}
+              className="card card-hover w-full text-left flex items-center gap-3 !py-2.5 cursor-pointer"
             >
               <span className="w-8 h-8 rounded-lg grid place-items-center bg-dark-700/60 border border-dark-700 shrink-0">
                 <Package size={15} className="text-dark-400" />
@@ -77,7 +80,7 @@ export function Items() {
               <div className="flex-1 min-w-0">
                 <p className="text-[13px] font-medium text-white truncate">{item.name}</p>
                 <p className="text-2xs text-dark-500 truncate mt-0.5">
-                  {[item.group, item.unit, item.rate ? `₹${item.rate}` : null].filter(Boolean).join(' · ') || '—'}
+                  {[item.group, item.unit].filter(Boolean).join(' · ') || 'tap → batch verification'}
                 </p>
               </div>
               <div className="text-right shrink-0">
@@ -95,7 +98,24 @@ export function Items() {
                   )}
                 </div>
               </div>
-            </button>
+
+              <span className="flex items-center gap-0.5 shrink-0 pl-0.5">
+                <button
+                  onClick={e => { e.stopPropagation(); navigate(`/verify/item/${item.id}`); }}
+                  title="Batch verification"
+                  className="w-8 h-8 grid place-items-center rounded-lg text-dark-500 hover:text-primary-300 hover:bg-primary-500/10"
+                >
+                  <Layers size={14} />
+                </button>
+                <button
+                  onClick={e => { e.stopPropagation(); navigate(`/items/${item.id}/edit`); }}
+                  title="Edit item"
+                  className="w-8 h-8 grid place-items-center rounded-lg text-dark-500 hover:text-white hover:bg-dark-700"
+                >
+                  <Pencil size={13} />
+                </button>
+              </span>
+            </div>
           );
         })}
 
@@ -117,7 +137,7 @@ export function Items() {
               </div>
               {!search && !group && (
                 <div className="flex gap-2 pt-1">
-                  <button onClick={() => navigate('/import')} className="btn-primary btn-sm">Tally Import</button>
+                  <button onClick={() => navigate('/settings')} className="btn-primary btn-sm">Settings → Import</button>
                   <button onClick={() => navigate('/items/new')} className="btn-secondary btn-sm">Add Item</button>
                 </div>
               )}

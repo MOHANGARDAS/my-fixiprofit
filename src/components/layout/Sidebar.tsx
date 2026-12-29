@@ -1,13 +1,13 @@
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
-  LayoutDashboard, Package, Upload, ScanSearch, History, Settings, PackageCheck,
+  LayoutDashboard, Package, ScanSearch, History, Settings, PackageCheck, FileSpreadsheet,
 } from 'lucide-react';
 
 const navItems = [
   { path: '/', icon: LayoutDashboard, label: 'Overview' },
   { path: '/verify', icon: ScanSearch, label: 'Verification' },
+  { path: '/jv', icon: FileSpreadsheet, label: 'JV Register' },
   { path: '/items', icon: Package, label: 'Stock Items' },
-  { path: '/import', icon: Upload, label: 'Tally Import' },
   { path: '/history', icon: History, label: 'History' },
   { path: '/settings', icon: Settings, label: 'Settings' },
 ];
@@ -39,7 +39,8 @@ export function Sidebar() {
         {navItems.map((item) => {
           const isActive = item.path === '/'
             ? location.pathname === '/'
-            : location.pathname.startsWith(item.path) || (item.path === '/verify' && location.pathname.startsWith('/count'));
+            : location.pathname.startsWith(item.path) ||
+              (item.path === '/verify' && (location.pathname.startsWith('/count') || location.pathname.startsWith('/verify')));
 
           return (
             <button
