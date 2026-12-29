@@ -1,14 +1,17 @@
 import { useState, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { useNavigate } from 'react-router-dom';
 import {
   Cloud, Shield, Download, Upload, Trash2,
   AlertTriangle, FileSpreadsheet, FileText, FileJson,
   CheckCircle, XCircle, RefreshCw, CloudOff, Info,
+  Database, ClipboardCheck,
 } from 'lucide-react';
 import { useBackup } from '@/context/BackupContext';
 import { db } from '@/database/db';
 
 export function Settings() {
+  const navigate = useNavigate();
   const {
     isGoogleConnected,
     lastSyncTime,
@@ -111,6 +114,54 @@ export function Settings() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* Data & Import — import sirf yahan se hota hai */}
+      <div className="card space-y-3">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 bg-primary-500/10 rounded-xl flex items-center justify-center">
+            <Database size={19} className="text-primary-300" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <h3 className="text-sm font-semibold text-white">Data &amp; Import</h3>
+            <p className="text-xs text-dark-400">Tally file import, JV register, count sessions</p>
+          </div>
+        </div>
+
+        <div className="grid gap-2 sm:grid-cols-3">
+          <button
+            onClick={() => navigate('/import')}
+            className="flex items-center gap-2 p-3 rounded-xl border border-dark-700 bg-dark-900/50 hover:border-primary-500/40 transition-colors text-left"
+          >
+            <Upload size={15} className="text-primary-300 shrink-0" />
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-white">Tally Import</p>
+              <p className="text-[10px] text-dark-500">Excel / CSV / Drive</p>
+            </div>
+          </button>
+
+          <button
+            onClick={() => navigate('/jv')}
+            className="flex items-center gap-2 p-3 rounded-xl border border-dark-700 bg-dark-900/50 hover:border-primary-500/40 transition-colors text-left"
+          >
+            <FileSpreadsheet size={15} className="text-primary-300 shrink-0" />
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-white">JV Register</p>
+              <p className="text-[10px] text-dark-500">Physical differences</p>
+            </div>
+          </button>
+
+          <button
+            onClick={() => navigate('/count')}
+            className="flex items-center gap-2 p-3 rounded-xl border border-dark-700 bg-dark-900/50 hover:border-primary-500/40 transition-colors text-left"
+          >
+            <ClipboardCheck size={15} className="text-primary-300 shrink-0" />
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-white">Count Sessions</p>
+              <p className="text-[10px] text-dark-500">Full/physical</p>
+            </div>
+          </button>
+        </div>
+      </div>
 
       {/* Google Drive */}
       <div className="card space-y-4">

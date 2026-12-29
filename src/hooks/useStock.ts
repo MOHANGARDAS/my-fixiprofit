@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '@/database/db';
 import { nameKeyOf } from '@/database/db';
-import type { Item, CountSession, CountEntry, StockAdjustment, TallyImportRecord, StockBatch } from '@/types';
+import type { Item, CountSession, CountEntry, StockAdjustment, TallyImportRecord, StockBatch, BatchCheck } from '@/types';
 
 // ============================================================
 // Live data hooks (Dexie observables) for the inventory app
@@ -115,4 +115,46 @@ export function useImportHistory(): TallyImportRecord[] {
 /** All batch/location rows (Tally mirror) - used by the verification search page */
 export function useAllBatches(): StockBatch[] {
   return useLiveQuery(() => db.stockBatches.toArray(), []) ?? [];
+}
+
+/** Tally batch/location lines of a single item */
+export function useItemBatches(itemId: number | undefined): StockBatch[] {
+  return useLiveQuery(
+    async () => {
+      if (itemId == null) return [];
+      const rows = await db.stockBatches.where('itemId').equals(itemId).toArray();
+      return rows.sort((a, b) => a.batch.localeCompare(b.batch) || a.location.localeCompare(b.location));
+    },
+    [itemId],
+    [] as StockBatch[]
+  ) ?? [];
+}
+
+/** Physical verification rows of a single item (keyed by StockBatch.id) */
+export function useItemChecks(itemId: number | undefined): BatchCheck[] {
+  return useLiveQuery(
+    async () => {
+      if (itemId == null) return [];
+      return db.batchChecks.where('itemId').equals(itemId).toArray();
+    },
+    [itemId],
+    [] as BatchCheck[]
+  ) ?? [];
+}
+
+/** Every verification row (used by the JV register + home counters) */
+export function useAllChecks(): BatchCheck[] {
+  return useLiveQuery(() => db.batchChecks.toArray(), [], [] as BatchCheck[]) ?? [];
+}
+
+/** Only the physical differences -> the JV register rows */
+export function useJvChecks(): BatchCheck[] {
+  return useLiveQuery(
+    async () => {
+      const rows = await db.batchChecks.where('status').equals('changed').toArray();
+      return rows.sort((a, b) => b.checkedAt.localeCompare(a.checkedAt));
+    },
+    [],
+    [] as BatchCheck[]
+  ) ?? [];
 }

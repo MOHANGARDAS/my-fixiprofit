@@ -11,6 +11,8 @@ const CountSessions = lazy(() => import('@/pages/CountSessions').then(m => ({ de
 const CountActive = lazy(() => import('@/pages/CountActive').then(m => ({ default: m.CountActive })));
 const CountReview = lazy(() => import('@/pages/CountReview').then(m => ({ default: m.CountReview })));
 const Verify = lazy(() => import('@/pages/Verify').then(m => ({ default: m.Verify })));
+const BatchVerify = lazy(() => import('@/pages/BatchVerify').then(m => ({ default: m.BatchVerify })));
+const Jv = lazy(() => import('@/pages/Jv').then(m => ({ default: m.Jv })));
 const History = lazy(() => import('@/pages/History').then(m => ({ default: m.History })));
 const Settings = lazy(() => import('@/pages/Settings').then(m => ({ default: m.Settings })));
 
@@ -38,6 +40,8 @@ export default function App() {
               <Route path="/count/:id" element={<CountActive />} />
               <Route path="/count/:id/review" element={<CountReview />} />
               <Route path="/verify" element={<Verify />} />
+              <Route path="/verify/item/:id" element={<BatchVerify />} />
+              <Route path="/jv" element={<Jv />} />
               <Route path="/history" element={<History />} />
               <Route path="/settings" element={<Settings />} />
               <Route path="*" element={<Navigate to="/" replace />} />

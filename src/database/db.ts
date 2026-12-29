@@ -1,6 +1,6 @@
 import Dexie, { type Table } from 'dexie';
 import type {
-  Item, CountSession, CountEntry, StockAdjustment, TallyImportRecord, AppMeta, StockBatch,
+  Item, CountSession, CountEntry, StockAdjustment, TallyImportRecord, AppMeta, StockBatch, BatchCheck,
 } from '@/types';
 import type { ParsedTallyItem, ParsedBatch } from '@/utils/tallyParser';
 
@@ -16,6 +16,7 @@ export class StockVerifyDB extends Dexie {
   adjustments!: Table<StockAdjustment, number>;
   tallyImports!: Table<TallyImportRecord, number>;
   stockBatches!: Table<StockBatch, number>;
+  batchChecks!: Table<BatchCheck, number>;
   appMeta!: Table<AppMeta, string>;
 
   constructor() {
@@ -31,6 +32,10 @@ export class StockVerifyDB extends Dexie {
     // v2: batch/godown level stock (Tally mirror) for location/code search
     this.version(2).stores({
       stockBatches: '++id, itemId, batch, location, itemName',
+    });
+    // v3: batch-level physical verification + JV register
+    this.version(3).stores({
+      batchChecks: '++id, &batchId, itemId, status, checkedAt',
     });
   }
 }
@@ -315,8 +320,10 @@ export const importService = {
       updatedAt: now,
     }));
 
-    await db.transaction('rw', db.items, db.stockBatches, db.tallyImports, async () => {
+    await db.transaction('rw', db.items, db.stockBatches, db.tallyImports, db.batchChecks, async () => {
       await db.items.clear();
+      // A fresh Tally import resets physical verification (JV register included)
+      await db.batchChecks.clear();
       const ids = (await db.items.bulkAdd(items, { allKeys: true })) as number[];
       await rebuildBatches(parsed, ids as number[]);
       await db.tallyImports.add({
@@ -343,7 +350,7 @@ export const importService = {
     const parsed = consolidateParsed(parsedRaw);
     let newItems = 0, updatedItems = 0;
 
-    await db.transaction('rw', db.items, db.stockBatches, db.tallyImports, async () => {
+    await db.transaction('rw', db.items, db.stockBatches, db.tallyImports, db.batchChecks, async () => {
       const ids: number[] = [];
       for (const p of parsed) {
         const key = nameKeyOf(p.name);
@@ -377,6 +384,8 @@ export const importService = {
 
       // Batch/location data always mirrors the latest Tally import
       await rebuildBatches(parsed, ids);
+      // New import -> physical verification starts fresh
+      await db.batchChecks.clear();
 
       await db.tallyImports.add({
         fileName,
@@ -394,6 +403,119 @@ export const importService = {
 };
 
 // ============================================================
+// Batch-level physical verification + JV register
+// ============================================================
+const todayStr = () => {
+  const d = new Date();
+  const m = `${d.getMonth() + 1}`.padStart(2, '0');
+  const day = `${d.getDate()}`.padStart(2, '0');
+  return `${d.getFullYear()}-${m}-${day}`;
+};
+
+/** Difference flags + final JV values for one verified Tally line */
+export function jvOfCheck(c: BatchCheck) {
+  return {
+    date: c.date,
+    code: c.code,
+    batch: c.tallyBatch,
+    newBatch: c.batchChanged ? (c.newBatch ?? '') : '',
+    qty: c.qtyChanged ? (c.newQty ?? c.tallyQty) : c.tallyQty,
+    location: c.tallyLocation,
+    newLocation: c.locationChanged ? (c.newLocation ?? '') : '',
+    batchChanged: c.batchChanged,
+    qtyChanged: c.qtyChanged,
+    locationChanged: c.locationChanged,
+  };
+}
+
+export const verifyService = {
+  /** Physical stock Tally ke barabar mila -> matched (koi bhi purana change hata do) */
+  async markMatched(batch: StockBatch): Promise<void> {
+    const existing = await db.batchChecks.where('batchId').equals(batch.id!).first();
+    const now = new Date().toISOString();
+    const row: BatchCheck = {
+      batchId: batch.id!,
+      itemId: batch.itemId,
+      code: batch.itemName,
+      tallyBatch: batch.batch,
+      tallyLocation: batch.location,
+      tallyQty: batch.qty,
+      status: 'matched',
+      batchChanged: false,
+      locationChanged: false,
+      qtyChanged: false,
+      date: todayStr(),
+      checkedAt: now,
+    };
+    if (existing?.id != null) await db.batchChecks.update(existing.id, row);
+    else await db.batchChecks.add(row);
+  },
+
+  /** Physical me kuch alag mila -> changed row (JV me jayegi) */
+  async saveChanged(
+    batch: StockBatch,
+    patch: { batch?: string; location?: string; qty?: number }
+  ): Promise<{ ok: boolean; error?: string }> {
+    const nextBatch = (patch.batch ?? batch.batch).trim();
+    const nextLocation = (patch.location ?? batch.location).trim();
+    const nextQty = patch.qty != null && Number.isFinite(patch.qty) ? patch.qty : batch.qty;
+
+    const batchChanged = nextBatch !== batch.batch.trim();
+    const locationChanged = nextLocation !== batch.location.trim();
+    const qtyChanged = Math.abs(nextQty - batch.qty) > 0.0001;
+
+    if (!batchChanged && !locationChanged && !qtyChanged) {
+      await this.markMatched(batch);
+      return { ok: true };
+    }
+    if (batchChanged && !nextBatch) return { ok: false, error: 'Physical batch code khali nahi ho sakta.' };
+    if (locationChanged && !nextLocation) return { ok: false, error: 'Physical godown/location khali nahi ho sakta.' };
+
+    const existing = await db.batchChecks.where('batchId').equals(batch.id!).first();
+    const now = new Date().toISOString();
+    const row: BatchCheck = {
+      batchId: batch.id!,
+      itemId: batch.itemId,
+      code: batch.itemName,
+      tallyBatch: batch.batch,
+      tallyLocation: batch.location,
+      tallyQty: batch.qty,
+      status: 'changed',
+      newBatch: batchChanged ? nextBatch : undefined,
+      newLocation: locationChanged ? nextLocation : undefined,
+      newQty: qtyChanged ? nextQty : undefined,
+      batchChanged,
+      locationChanged,
+      qtyChanged,
+      date: existing?.date ?? todayStr(),
+      checkedAt: now,
+    };
+    if (existing?.id != null) await db.batchChecks.update(existing.id, row);
+    else await db.batchChecks.add(row);
+    return { ok: true };
+  },
+
+  /** Verification hatao (line wapas "not checked") */
+  async revert(batchId: number): Promise<void> {
+    const existing = await db.batchChecks.where('batchId').equals(batchId).first();
+    if (existing?.id != null) await db.batchChecks.delete(existing.id);
+  },
+
+  /** Poore item ki saari lines matched mark karo */
+  async markAllMatched(itemId: number): Promise<number> {
+    const rows = await db.stockBatches.where('itemId').equals(itemId).toArray();
+    for (const row of rows) {
+      if (row.id != null) await this.markMatched(row);
+    }
+    return rows.length;
+  },
+
+  async clearAll(): Promise<void> {
+    await db.batchChecks.clear();
+  },
+};
+
+// ============================================================
 // Full backup export / import (Drive + JSON)
 // ============================================================
 export interface FullBackup {
@@ -403,18 +525,20 @@ export interface FullBackup {
   countEntries: CountEntry[];
   adjustments: StockAdjustment[];
   stockBatches?: StockBatch[];
+  batchChecks?: BatchCheck[];
 }
 
 export async function exportAllData(): Promise<FullBackup> {
-  const [items, tallyImports, sessions, countEntries, adjustments, stockBatches] = await Promise.all([
+  const [items, tallyImports, sessions, countEntries, adjustments, stockBatches, batchChecks] = await Promise.all([
     db.items.toArray(),
     db.tallyImports.toArray(),
     db.sessions.toArray(),
     db.countEntries.toArray(),
     db.adjustments.toArray(),
     db.stockBatches.toArray(),
+    db.batchChecks.toArray(),
   ]);
-  return { items, tallyImports, sessions, countEntries, adjustments, stockBatches };
+  return { items, tallyImports, sessions, countEntries, adjustments, stockBatches, batchChecks };
 }
 
 /** Restore a full backup - replaces everything (used by Drive restore / JSON import) */
@@ -423,7 +547,8 @@ export async function importAllData(data: FullBackup): Promise<{ items: number }
   const clean = <T extends { id?: number }>(arr: T[] | undefined): T[] =>
     (Array.isArray(arr) ? arr : []).map(({ id, ...rest }) => rest as T);
 
-  await db.transaction('rw', [db.items, db.tallyImports, db.sessions, db.countEntries, db.adjustments, db.stockBatches], async () => {
+  await db.transaction('rw', [db.items, db.tallyImports, db.sessions, db.countEntries, db.adjustments, db.stockBatches, db.batchChecks], async () => {
+    await db.batchChecks.clear();
     await db.items.bulkAdd(clean(data.items).map(i => ({
       ...i,
       nameKey: i.nameKey || nameKeyOf(i.name),
@@ -435,6 +560,7 @@ export async function importAllData(data: FullBackup): Promise<{ items: number }
     await db.countEntries.bulkAdd(clean(data.countEntries));
     await db.adjustments.bulkAdd(clean(data.adjustments));
     await db.stockBatches.bulkAdd(clean(data.stockBatches));
+    if (data.batchChecks?.length) await db.batchChecks.bulkAdd(clean(data.batchChecks));
   });
   return { items: data.items?.length ?? 0 };
 }

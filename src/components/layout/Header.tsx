@@ -11,6 +11,8 @@ export function pageTitle(pathname: string): string {
   if (pathname.match(/^\/count\/\d+\/review$/)) return 'Review & Adjust';
   if (pathname.startsWith('/count/')) return 'Physical Count';
   if (pathname === '/verify') return 'Physical Verification';
+  if (pathname.startsWith('/verify/item/')) return 'Batch Verification';
+  if (pathname === '/jv') return 'JV Register';
   if (pathname === '/history') return 'History';
   if (pathname === '/settings') return 'Settings';
   return 'Stock Verify';
@@ -19,9 +21,11 @@ export function pageTitle(pathname: string): string {
 function pageSubtitle(pathname: string): string {
   if (pathname === '/') return 'Aaj ka stock snapshot';
   if (pathname === '/import') return 'Excel / CSV · batch + godown wise';
-  if (pathname === '/verify') return 'Code search karein — batch-wise + total';
-  if (pathname === '/items') return 'Master list aur stock value';
+  if (pathname === '/verify') return 'Code search → item tap → batch-wise verification';
+  if (pathname.startsWith('/verify/item/')) return 'Har batch: batch + godown + qty';
+  if (pathname === '/items') return 'Master list aur stock qty';
   if (pathname === '/history') return 'Import aur count activity';
+  if (pathname === '/jv') return 'Date · Code · Batch · Qty · Godown';
   return '';
 }
 

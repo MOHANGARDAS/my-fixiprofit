@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 import { useSession, useSessionData } from '@/hooks/useStock';
 import { sessionService } from '@/database/db';
-import { formatQty, formatDateTime, formatCurrency } from '@/utils/dateUtils';
+import { formatQty, formatDateTime } from '@/utils/dateUtils';
 
 export function CountReview() {
   const navigate = useNavigate();
@@ -24,7 +24,6 @@ export function CountReview() {
 
   const diffs = useMemo(() => entries.filter(e => e.diffQty !== 0), [entries]);
   const visible = showAll ? entries : diffs;
-  const diffValue = useMemo(() => diffs.reduce((s, e) => s + Math.abs(e.diffQty) * (e.rate || 0), 0), [diffs]);
 
   const applyAdjustments = async () => {
     if (sessionId == null) return;
@@ -116,12 +115,6 @@ export function CountReview() {
               </button>
             )}
           </div>
-
-          {diffValue > 0 && (
-            <p className="text-[10px] text-dark-500 px-1">
-              Difference value (rate-wise): {formatCurrency(diffValue)}
-            </p>
-          )}
 
           {visible.map(e => {
             const diff = e.diffQty;

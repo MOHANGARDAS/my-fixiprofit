@@ -1,12 +1,12 @@
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
-  Package, Boxes, ScanSearch, Upload, ArrowRight, ArrowUpRight,
-  AlertTriangle, CheckCircle2, ClipboardCheck, Search, MapPin, Wallet,
+  Package, Boxes, ScanSearch, ArrowRight, FileSpreadsheet,
+  Search, Layers, CheckCircle2, AlertTriangle, MapPin,
 } from 'lucide-react';
-import { useStats, useSessions } from '@/hooks/useStock';
-import { sessionService } from '@/database/db';
-import { formatCurrency, formatQty, formatDateTime } from '@/utils/dateUtils';
+import { useStats, useAllBatches, useAllChecks } from '@/hooks/useStock';
+import { formatQty } from '@/utils/dateUtils';
 
 function KpiCard({
   icon: Icon,
@@ -36,7 +36,7 @@ function KpiCard({
           <Icon size={14} strokeWidth={2.2} />
         </span>
       </div>
-      <p className="text-[26px] leading-8 font-bold tracking-tight text-white font-mono">{value}</p>
+      <p className="text-[26px] leading-8 font-bold tracking-tight text-white font-mono tabular-nums">{value}</p>
       {hint && <p className="text-2xs text-dark-500 leading-tight">{hint}</p>}
     </div>
   );
@@ -45,15 +45,17 @@ function KpiCard({
 export function Home() {
   const navigate = useNavigate();
   const stats = useStats();
-  const sessions = useSessions();
+  const batches = useAllBatches();
+  const checks = useAllChecks();
+  const [q, setQ] = useState('');
 
-  const completed = sessions.filter(s => s.status === 'completed').slice(0, 3);
+  const matched = checks.filter(c => c.status === 'matched').length;
+  const changed = checks.filter(c => c.status === 'changed').length;
+  const verified = matched + changed;
+  const pending = Math.max(batches.length - verified, 0);
+  const pct = batches.length ? Math.round((verified / batches.length) * 100) : 0;
 
-  const startCount = async () => {
-    if (!stats.hasData) return;
-    const id = await sessionService.create();
-    navigate(`/count/${id}`);
-  };
+  const goSearch = () => navigate(q.trim() ? `/verify?q=${encodeURIComponent(q.trim())}` : '/verify');
 
   return (
     <motion.div
@@ -61,137 +63,101 @@ export function Home() {
       animate={{ opacity: 1, y: 0 }}
       className="space-y-4 pb-4 max-w-4xl"
     >
-      {/* ===== Primary action: physical verification ===== */}
-      <button
-        onClick={() => navigate('/verify')}
-        className="group relative w-full text-left rounded-3xl overflow-hidden border border-primary-500/30
-                   bg-gradient-to-br from-primary-500/[0.16] via-primary-500/[0.06] to-transparent
-                   p-5 transition-colors duration-200 hover:border-primary-500/50"
-      >
+      {/* ===== Search first: code → item → batch verification ===== */}
+      <div className="relative rounded-3xl overflow-hidden border border-primary-500/30 bg-gradient-to-br from-primary-500/[0.16] via-primary-500/[0.06] to-transparent p-4 sm:p-5">
         <div className="absolute -right-16 -top-20 w-56 h-56 rounded-full bg-primary-500/10 blur-3xl pointer-events-none" />
-        <div className="relative flex items-start gap-4">
-          <div className="w-12 h-12 rounded-2xl grid place-items-center bg-gradient-to-b from-primary-400 to-primary-600 shadow-glow shrink-0">
-            <ScanSearch size={24} className="text-white" strokeWidth={2.2} />
-          </div>
-          <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2">
-              <p className="text-[15px] font-bold text-white tracking-[-0.01em]">Physical Stock Verification</p>
-              <span className="hidden sm:inline-flex chip chip-accent">live</span>
-            </div>
-            <p className="text-xs text-dark-400 mt-1">
-              Batch / code / godown se Tally stock search karein — total ke saath
-            </p>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 mt-3">
-              <span className="inline-flex items-center gap-1.5 text-2xs text-dark-400">
-                <Search size={12} className="text-primary-400" /> Code → batch-wise rows
-              </span>
-              <span className="inline-flex items-center gap-1.5 text-2xs text-dark-400">
-                <MapPin size={12} className="text-primary-400" /> Godown → saare codes
-              </span>
+        <div className="relative">
+          <div className="flex items-center gap-2.5">
+            <span className="w-9 h-9 rounded-xl grid place-items-center bg-gradient-to-b from-primary-400 to-primary-600 shadow-glow shrink-0">
+              <ScanSearch size={18} className="text-white" strokeWidth={2.3} />
+            </span>
+            <div>
+              <p className="text-[15px] font-bold text-white tracking-[-0.01em]">Batch-wise verification</p>
+              <p className="text-2xs text-dark-400 mt-0.5">Code daalein → item khulega → har batch OK / change</p>
             </div>
           </div>
-          <ArrowRight
-            size={18}
-            className="text-primary-300 shrink-0 mt-1 transition-transform duration-200 group-hover:translate-x-0.5"
-          />
+
+          <div className="mt-3.5 flex gap-2">
+            <div className="relative flex-1">
+              <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-dark-500" />
+              <input
+                value={q}
+                onChange={e => setQ(e.target.value)}
+                onKeyDown={e => e.key === 'Enter' && goSearch()}
+                placeholder="Item code / batch / godown"
+                className="input-field pl-10 h-12 text-[15px]"
+              />
+            </div>
+            <button onClick={goSearch} className="btn-primary px-4 h-12">
+              <ArrowRight size={17} />
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 mt-2.5">
+            <span className="inline-flex items-center gap-1.5 text-2xs text-dark-400">
+              <Layers size={11} className="text-primary-400" /> har batch alag
+            </span>
+            <span className="inline-flex items-center gap-1.5 text-2xs text-dark-400">
+              <MapPin size={11} className="text-primary-400" /> godown + qty ke saath
+            </span>
+            <span className="inline-flex items-center gap-1.5 text-2xs text-dark-400">
+              <FileSpreadsheet size={11} className="text-primary-400" /> change → JV
+            </span>
+          </div>
         </div>
-      </button>
+      </div>
 
-      {/* ===== KPIs ===== */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      {/* ===== KPIs (qty only, no ₹) ===== */}
+      <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
         <KpiCard icon={Package} label="Stock Items" value={String(stats.totalItems)} tone="accent" hint="master items" />
-        <KpiCard icon={Boxes} label="Total Qty" value={formatQty(stats.totalQty)} hint="all batches" />
+        <KpiCard icon={Boxes} label="Total Qty" value={formatQty(stats.totalQty)} hint="saare batch milakar" />
         <KpiCard
-          icon={Wallet}
-          label="Stock Value"
-          value={stats.totalValue > 0 ? formatCurrency(stats.totalValue) : '—'}
-          hint="rate set items only"
-        />
-        <KpiCard
-          icon={ScanSearch}
-          label="Never Counted"
-          value={String(stats.neverCounted)}
-          hint={stats.neverCounted > 0 ? 'verification pending' : 'sab count ho chuke'}
-          tone={stats.neverCounted > 0 ? 'warn' : 'neutral'}
+          icon={FileSpreadsheet}
+          label="JV Rows"
+          value={String(changed)}
+          hint={changed > 0 ? 'physical differences' : 'abhi koi difference nahi'}
+          tone={changed > 0 ? 'warn' : 'neutral'}
         />
       </div>
 
-      {/* ===== Active session ===== */}
-      {stats.activeSession && (
-        <button
-          onClick={() => navigate(`/count/${stats.activeSession!.id}`)}
-          className="card card-hover w-full text-left"
-        >
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl grid place-items-center bg-primary-500/[0.12] border border-primary-500/25 shrink-0">
-              <ClipboardCheck size={19} className="text-primary-300" />
-            </div>
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-sm font-semibold text-white truncate">{stats.activeSession.name}</p>
-                <span className="chip chip-accent shrink-0">
-                  {stats.activeSession.countedItems}/{stats.activeSession.totalItems}
-                </span>
+      {/* ===== Verification progress (batch level) ===== */}
+      {batches.length > 0 && (
+        <div className="card space-y-2.5">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <span className="w-8 h-8 rounded-lg grid place-items-center bg-primary-500/[0.12] border border-primary-500/25">
+                <CheckCircle2 size={15} className="text-primary-300" />
+              </span>
+              <div>
+                <p className="text-[13px] font-semibold text-white">Verification progress</p>
+                <p className="text-2xs text-dark-500">
+                  <span className="num">{verified}</span> / <span className="num">{batches.length}</span> batches checked
+                </p>
               </div>
-              <div className="mt-2 h-1.5 rounded-full bg-dark-700 overflow-hidden">
-                <div
-                  className="h-full rounded-full bg-gradient-to-r from-primary-500 to-primary-400 transition-all duration-500"
-                  style={{
-                    width: `${stats.activeSession.totalItems
-                      ? (stats.activeSession.countedItems / stats.activeSession.totalItems) * 100
-                      : 0}%`,
-                  }}
-                />
-              </div>
-              <p className="text-2xs text-dark-500 mt-1.5">Counting in progress — tap to continue</p>
             </div>
-            <ArrowRight size={17} className="text-dark-500 shrink-0" />
+            <button onClick={() => navigate('/verify')} className="text-2xs font-semibold text-primary-300 hover:text-primary-200">
+              Kholen
+            </button>
           </div>
-        </button>
-      )}
 
-      {/* ===== Quick actions ===== */}
-      <div className="grid grid-cols-2 gap-3">
-        <button
-          onClick={startCount}
-          disabled={!stats.hasData}
-          className="card card-hover text-left disabled:opacity-40 disabled:cursor-not-allowed"
-        >
-          <div className="flex items-center gap-2.5">
-            <span className="w-8 h-8 rounded-lg grid place-items-center bg-primary-500/[0.12] border border-primary-500/25">
-              <ClipboardCheck size={16} className="text-primary-300" />
-            </span>
-            <span className="text-[13px] font-semibold text-white">Start Count</span>
+          <div className="h-2 rounded-full bg-dark-700 overflow-hidden">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-primary-500 to-primary-400 transition-all duration-500"
+              style={{ width: `${pct}%` }}
+            />
           </div>
-          <p className="text-2xs text-dark-500 mt-2">Naya physical count session</p>
-        </button>
 
-        <button onClick={() => navigate('/import')} className="card card-hover text-left">
-          <div className="flex items-center gap-2.5">
-            <span className="w-8 h-8 rounded-lg grid place-items-center bg-dark-700/60 border border-dark-700">
-              <Upload size={16} className="text-sky-300" />
-            </span>
-            <span className="text-[13px] font-semibold text-white">Tally Import</span>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="chip chip-accent">{matched} matched</span>
+            {changed > 0 && <span className="chip chip-warn"><AlertTriangle size={10} /> {changed} changed</span>}
+            {pending > 0 && <span className="chip chip-muted">{pending} pending</span>}
+            <button
+              onClick={() => navigate('/jv')}
+              className="chip chip-info ml-auto inline-flex items-center gap-1 hover:brightness-110"
+            >
+              <FileSpreadsheet size={10} /> JV register
+            </button>
           </div>
-          <p className="text-2xs text-dark-500 mt-2">Excel / CSV / Drive file</p>
-        </button>
-      </div>
-
-      {/* ===== Last import ===== */}
-      {stats.lastImport && (
-        <div className="card flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl grid place-items-center bg-dark-700/60 border border-dark-700 shrink-0">
-            <Upload size={15} className="text-sky-300" />
-          </div>
-          <div className="flex-1 min-w-0">
-            <p className="label-xs">Last Tally import</p>
-            <p className="text-[13px] font-semibold text-white truncate mt-0.5">{stats.lastImport.fileName}</p>
-            <p className="text-2xs text-dark-500 mt-0.5">
-              {formatDateTime(stats.lastImport.importedAt)} ·{' '}
-              <span className="num">{stats.lastImport.itemCount}</span> items · {stats.lastImport.mode}
-            </p>
-          </div>
-          <ArrowUpRight size={16} className="text-dark-500 shrink-0" />
         </div>
       )}
 
@@ -200,60 +166,28 @@ export function Home() {
         <div className="card">
           <div className="empty-state">
             <div className="empty-icon">
-              <Upload size={24} />
+              <Package size={24} />
             </div>
             <div>
               <p className="text-sm font-semibold text-white">Shuru karein: Tally se stock import</p>
               <p className="text-xs text-dark-400 max-w-xs mx-auto mt-1.5 leading-relaxed">
-                Tally se Stock Summary export karein (Excel ya CSV) — batch + godown wise —
-                phir yahan import karein. Uske baad verification search kaam karegi.
+                Tally import ab Settings me hai — Stock Summary (Excel / CSV) wahan se import karein.
+                Uske baad code search aur batch-wise verification kaam karegi.
               </p>
             </div>
-            <button onClick={() => navigate('/import')} className="btn-primary btn-sm mt-1">
-              <Upload size={15} /> Import from Tally
+            <button onClick={() => navigate('/settings')} className="btn-primary btn-sm mt-1">
+              <FileSpreadsheet size={15} /> Settings me import
             </button>
           </div>
         </div>
       )}
 
-      {/* ===== Recent sessions ===== */}
-      {completed.length > 0 && (
-        <div className="space-y-2">
-          <div className="flex items-center justify-between px-1">
-            <h3 className="label-xs">Recent sessions</h3>
-            <button onClick={() => navigate('/history')} className="text-2xs font-semibold text-primary-300 hover:text-primary-200">
-              View all
-            </button>
-          </div>
-          <div className="card !p-1.5 divide-y divide-dark-700/60">
-            {completed.map(s => (
-              <button
-                key={s.id}
-                onClick={() => navigate(`/count/${s.id}/review`)}
-                className="list-row w-full text-left first:rounded-t-xl last:rounded-b-xl"
-              >
-                <span className="w-8 h-8 rounded-lg grid place-items-center bg-dark-700/60 border border-dark-700 shrink-0">
-                  {s.shortageItems > 0 ? (
-                    <AlertTriangle size={15} className="text-amber-400" />
-                  ) : (
-                    <CheckCircle2 size={15} className="text-primary-400" />
-                  )}
-                </span>
-                <div className="flex-1 min-w-0">
-                  <p className="text-[13px] font-semibold text-white truncate">{s.name}</p>
-                  <p className="text-2xs text-dark-500 mt-0.5">
-                    {formatDateTime(s.completedAt || s.startedAt)} ·{' '}
-                    <span className="num">{s.countedItems}/{s.totalItems}</span> counted
-                    {s.shortageItems > 0 ? ` · ${s.shortageItems} shortage` : ''}
-                    {s.excessItems > 0 ? ` · ${s.excessItems} excess` : ''}
-                    {s.shortageItems === 0 && s.excessItems === 0 ? ' · all matched' : ''}
-                  </p>
-                </div>
-                <ArrowRight size={15} className="text-dark-600 shrink-0" />
-              </button>
-            ))}
-          </div>
-        </div>
+      {/* ===== Data freshness ===== */}
+      {stats.lastImport && (
+        <p className="text-2xs text-dark-500 px-1 text-center">
+          Last Tally import · <span className="num">{stats.lastImport.itemCount}</span> items ·{' '}
+          {new Date(stats.lastImport.importedAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })}
+        </p>
       )}
     </motion.div>
   );

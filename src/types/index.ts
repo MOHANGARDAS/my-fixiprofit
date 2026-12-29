@@ -113,3 +113,33 @@ export interface StockBatch {
   rate?: number;
   value?: number;
 }
+
+/**
+ * Batch-level physical verification of one Tally line (item + batch + godown).
+ * - status 'matched'  -> physical stock Tally ke barabar mila (qty/rate same)
+ * - status 'changed'  -> physical me kuch alag mila (batch / location / qty)
+ * These rows survive reloads and are cleared only when a new Tally import runs.
+ */
+export interface BatchCheck {
+  id?: number;
+  /** StockBatch.id of the Tally line (stable within one import cycle) */
+  batchId: number;
+  itemId: number;
+  /** Item name / code as printed in the JV register */
+  code: string;
+  /** Tally snapshot at the time of verification */
+  tallyBatch: string;
+  tallyLocation: string;
+  tallyQty: number;
+  status: 'matched' | 'changed';
+  /** Physical values - filled only for the fields that were actually changed */
+  newBatch?: string;
+  newLocation?: string;
+  newQty?: number;
+  batchChanged: boolean;
+  locationChanged: boolean;
+  qtyChanged: boolean;
+  /** Verification date (YYYY-MM-DD) used as the JV date */
+  date: string;
+  checkedAt: string;
+}
