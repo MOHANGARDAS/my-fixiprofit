@@ -13,3 +13,9 @@ export function formatDateTime(dateStr?: string): string {
     return '-';
   }
 }
+
+/** '2026-12-30' -> '30-12-2026' (JV register ka date format) */
+export function toDmy(iso: string): string {
+  const [y, m, d] = iso.split('-');
+  return y && m && d ? `${d}-${m}-${y}` : iso;
+}
