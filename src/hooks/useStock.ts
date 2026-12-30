@@ -1,28 +1,14 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '@/database/db';
-import { nameKeyOf } from '@/database/db';
+import { hitTokens } from '@/utils/search';
 import type { Item, CountSession, CountEntry, StockAdjustment, TallyImportRecord, StockBatch, BatchCheck } from '@/types';
 
-export function useItems(search?: string, group?: string) {
+export function useItems(group?: string) {
   return useLiveQuery(async () => {
-    let items: Item[] = await db.items.toArray();
-    if (group) items = items.filter(i => i.group === group);
-    if (search && search.trim()) {
-      const q = nameKeyOf(search);
-      // prefix match first, then substring
-      items = items
-        .filter(i => i.nameKey.includes(q))
-        .sort((a, b) => {
-          const ap = a.nameKey.startsWith(q) ? 0 : 1;
-          const bp = b.nameKey.startsWith(q) ? 0 : 1;
-          if (ap !== bp) return ap - bp;
-          return a.name.localeCompare(b.name);
-        });
-    } else {
-      items = items.sort((a, b) => a.name.localeCompare(b.name));
-    }
-    return items;
-  }, [search, group], []);
+    const items: Item[] = await db.items.toArray();
+    const scoped = group ? items.filter(i => i.group === group) : items;
+    return scoped.sort((a, b) => a.name.localeCompare(b.name));
+  }, [group], []);
 }
 
 export function useGroups(): string[] {
@@ -92,6 +78,24 @@ export function useAdjustments(): StockAdjustment[] {
 
 export function useImportHistory(): TallyImportRecord[] {
   return useLiveQuery(() => db.tallyImports.orderBy('importedAt').reverse().toArray(), []) ?? [];
+}
+
+export interface BatchHitLine { itemId: number; batch: string; location: string; qty: number }
+
+/** Stock list search ke liye: query se match hone wali batch / godown lines */
+export function useBatchHits(query: string): BatchHitLine[] {
+  const q = query.trim();
+  return useLiveQuery(async () => {
+    if (q.length < 2) return [] as BatchHitLine[];
+    const rows = await db.stockBatches.toArray();
+    const hits: BatchHitLine[] = [];
+    for (const r of rows) {
+      if (!hitTokens([r.batch, r.location], q)) continue;
+      hits.push({ itemId: r.itemId, batch: r.batch, location: r.location, qty: r.qty });
+      if (hits.length >= 400) break;
+    }
+    return hits;
+  }, [q], [] as BatchHitLine[]) ?? [];
 }
 
 /** All batch/location rows (Tally mirror) - used by the verification search page */

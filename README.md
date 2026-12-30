@@ -19,6 +19,7 @@ Tally Stock Summary (xlsx/csv)  →  Settings → Tally Import
 ## Kya hai isme
 
 - **Tally import** — stock summary auto-detect, preview, replace/merge.
+- **Search** — item code/naam, batch code (`mr061` = `MR-061`) aur godown; tap → seedha usi batch line par.
 - **Batch verification** — per line matched/edit, extra physical line, undo, per-item balance.
 - **JV register** — sirf differences, batch/godown/qty; Excel + CSV export.
 - **Offline** — IndexedDB (Dexie); Google Drive JSON backup optional.

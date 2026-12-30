@@ -2,24 +2,12 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
-  Search, X, MapPin, Package, Upload, ChevronRight, Sigma, Layers, Check, FileSpreadsheet,
+  Search, X, MapPin, Package, Upload, ChevronRight, Sigma, Layers, Check, FileSpreadsheet, Barcode,
 } from 'lucide-react';
 import { useAllBatches, useAllChecks, useItems, useStats } from '@/hooks/useStock';
-import { nameKeyOf } from '@/database/db';
 import { formatQty, formatDateTime } from '@/utils/dateUtils';
 import { EmptyState } from '@/components/ui';
-
-interface ResultRow {
-  itemId: number;
-  itemName: string;
-  tallyQty: number;
-  batches: number;
-  godowns: number;
-  matched: number;
-  changed: number;
-  /** batch rows that matched the typed code */
-  codeHits: number;
-}
+import { batchUrl, searchItems } from '@/utils/batchSearch';
 
 export function Verify() {
   const navigate = useNavigate();
@@ -40,75 +28,13 @@ export function Verify() {
     setParams(next, { replace: true });
   }, [query, params, setParams]);
 
-  const q = nameKeyOf(query);
-  const hasQuery = q.length > 0;
+  const hasQuery = query.trim().length > 0;
   const hasBatchData = batches.length > 0;
 
-  const results: ResultRow[] = useMemo(() => {
-    if (!hasQuery) return [];
-    const itemName = new Map<number, string>();
-    for (const it of items) if (it.id != null) itemName.set(it.id, it.name);
-
-    const byItem = new Map<number, ResultRow>();
-    for (const b of batches) {
-      const batchHit = b.batch.toLowerCase().includes(q);
-      const itemHit = b.itemName.toLowerCase().includes(q) || (itemName.get(b.itemId) ?? '').toLowerCase().includes(q);
-      if (!batchHit && !itemHit) continue;
-      const row = byItem.get(b.itemId) ?? {
-        itemId: b.itemId,
-        itemName: itemName.get(b.itemId) ?? b.itemName,
-        tallyQty: 0,
-        batches: 0,
-        godowns: 0,
-        matched: 0,
-        changed: 0,
-        codeHits: 0,
-      };
-      row.tallyQty += b.qty;
-      row.batches += 1;
-      if (batchHit) row.codeHits += 1;
-      byItem.set(b.itemId, row);
-    }
-
-    // items that only match by name and have no batch rows (plain import)
-    for (const it of items) {
-      if (it.id == null || byItem.has(it.id)) continue;
-      if (!it.nameKey.includes(q)) continue;
-      byItem.set(it.id, {
-        itemId: it.id,
-        itemName: it.name,
-        tallyQty: it.systemQty,
-        batches: 0,
-        godowns: 0,
-        matched: 0,
-        changed: 0,
-        codeHits: 0,
-      });
-    }
-
-    // fill godown counts + verification counters
-    const locs = new Map<number, Set<string>>();
-    for (const b of batches) {
-      if (!byItem.has(b.itemId)) continue;
-      const set = locs.get(b.itemId) ?? new Set<string>();
-      if (b.location) set.add(b.location);
-      locs.set(b.itemId, set);
-    }
-    for (const c of checks) {
-      const row = byItem.get(c.itemId);
-      if (!row) continue;
-      if (c.status === 'matched') row.matched += 1;
-      else row.changed += 1;
-    }
-    for (const [id, row] of byItem) row.godowns = locs.get(id)?.size ?? 0;
-
-    return [...byItem.values()].sort((a, b) => {
-      const ah = a.codeHits > 0 ? 0 : 1;
-      const bh = b.codeHits > 0 ? 0 : 1;
-      if (ah !== bh) return ah - bh;
-      return a.itemName.localeCompare(b.itemName);
-    });
-  }, [batches, checks, hasQuery, items, q]);
+  const results = useMemo(
+    () => searchItems(query, items, batches, checks),
+    [batches, checks, items, query]
+  );
 
   const totals = useMemo(
     () => ({
@@ -202,7 +128,10 @@ export function Verify() {
                       <Package size={11} className="text-primary-300" /> Item code ya naam — poora batch list khulega
                     </p>
                     <p className="text-2xs text-dark-400 flex items-center gap-1.5">
-                      <MapPin size={11} className="text-primary-300" /> Batch code — uska item seedha khulega
+                      <Barcode size={11} className="text-primary-300" /> Batch code — usi batch line par seedha pahunchenge
+                    </p>
+                    <p className="text-2xs text-dark-400 flex items-center gap-1.5">
+                      <MapPin size={11} className="text-primary-300" /> Godown / bin (W1-D9) — uske saare batches
                     </p>
                     <p className="text-2xs text-dark-400 flex items-center gap-1.5">
                       <Check size={11} className="text-primary-300" /> Item par tap → batch-level verification
@@ -243,7 +172,7 @@ export function Verify() {
               tight
               icon={Search}
               title={`"${query}" ke liye kuch nahi mila`}
-              note="Item ka code/naam, batch code (MR-061) ya godown (W1-D9) try karein"
+              note="Item ka code/naam, batch code (MR-061), godown (W1-D9) — ya dono ek saath: MR-061 W1"
             />
           </div>
         )}
@@ -251,12 +180,9 @@ export function Verify() {
         {/* Results -> tap opens that specific item */}
         {results.map(r => {
           const verified = r.matched + r.changed;
+          const openItem = () => navigate(batchUrl(r.itemId, r.hits[0]));
           return (
-            <button
-              key={r.itemId}
-              onClick={() => navigate(`/verify/item/${r.itemId}`)}
-              className="card card-hover w-full text-left !py-3"
-            >
+            <button key={r.itemId} onClick={openItem} className="card card-hover w-full text-left !py-3">
               <div className="flex items-center gap-2.5">
                 <span className="w-9 h-9 rounded-lg grid place-items-center bg-primary-500/10 border border-primary-500/20 shrink-0">
                   <Package size={15} className="text-primary-300" />
@@ -264,12 +190,21 @@ export function Verify() {
                 <div className="flex-1 min-w-0">
                   <p className="text-[13px] font-semibold text-white truncate">{r.itemName}</p>
                   <div className="flex items-center gap-1.5 flex-wrap mt-1">
-                    <span className="chip chip-muted">{r.batches} batches</span>
+                    {r.hits.map(h => (
+                      <span key={`${h.batch}|${h.location}`} className="chip chip-info !px-1.5 font-mono">
+                        <Barcode size={9} /> {h.batch || '—'}{h.location ? ` · ${h.location}` : ''}
+                        <span className="text-dark-300"> · {formatQty(h.qty)}</span>
+                      </span>
+                    ))}
+                    {r.hitCount > r.hits.length && <span className="chip chip-muted">+{r.hitCount - r.hits.length} batch</span>}
+                    {r.hits.length === 0 && <span className="chip chip-muted">{r.batches} batches</span>}
                     {r.godowns > 0 && <span className="chip chip-muted"><MapPin size={9} /> {r.godowns}</span>}
-                    {r.codeHits > 0 && <span className="chip chip-accent">{r.codeHits} match</span>}
                     {r.changed > 0 && <span className="chip chip-warn">{r.changed} changed</span>}
                     {verified > 0 && r.changed === 0 && <span className="chip chip-accent"><Check size={9} /> {verified}</span>}
                   </div>
+                  {r.hits.length > 0 && (
+                    <p className="text-[9px] text-dark-500 mt-1">tap → seedha usi batch par</p>
+                  )}
                 </div>
                 <div className="text-right shrink-0">
                   <p className={`text-sm font-bold font-mono tabular-nums leading-none ${r.tallyQty < 0 ? 'text-red-400' : 'text-white'}`}>

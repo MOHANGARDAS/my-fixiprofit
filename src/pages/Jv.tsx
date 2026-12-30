@@ -9,6 +9,7 @@ import { useAllChecks, useItems, useJvChecks } from '@/hooks/useStock';
 import { overallBalance } from '@/utils/verifyMath';
 import { buildJvRows, downloadJvCsv, downloadJvExcel, JV_HEADERS } from '@/utils/jvExport';
 import { EmptyState } from '@/components/ui';
+import { hitTokens } from '@/utils/search';
 import { formatQty } from '@/utils/dateUtils';
 
 export function Jv() {
@@ -22,16 +23,8 @@ export function Jv() {
 
   const rows = useMemo(() => {
     const all = buildJvRows(checks);
-    const q = filter.trim().toLowerCase();
-    if (!q) return all;
-    return all.filter(
-      r =>
-        r.code.toLowerCase().includes(q) ||
-        r.batch.toLowerCase().includes(q) ||
-        r.location.toLowerCase().includes(q) ||
-        r.newBatch.toLowerCase().includes(q) ||
-        r.newLocation.toLowerCase().includes(q)
-    );
+    if (!filter.trim()) return all;
+    return all.filter(r => hitTokens([r.code, r.batch, r.newBatch, r.location, r.newLocation], filter));
   }, [checks, filter]);
 
   const exportCsv = () => downloadJvCsv(rows);
