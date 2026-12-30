@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 import { useAllChecks, useItems, useJvChecks } from '@/hooks/useStock';
 import { overallBalance } from '@/utils/verifyMath';
-import { buildJvRows, downloadJvCsv, downloadJvExcel, JV_HEADERS } from '@/utils/jvExport';
+import { buildJvRows, downloadJvCsv, downloadJvExcel, JV_HEADERS, JV_NA } from '@/utils/jvExport';
 import { EmptyState } from '@/components/ui';
 import { hitTokens } from '@/utils/search';
 import { formatQty } from '@/utils/dateUtils';
@@ -194,15 +194,15 @@ export function Jv() {
                     <td className="px-2.5 py-2 text-dark-400 font-mono whitespace-nowrap">{r.date}</td>
                     <td className="px-2.5 py-2 text-dark-100 max-w-[220px] truncate" title={r.code}>{r.code}</td>
                     <td className="px-2.5 py-2 font-mono text-dark-200 whitespace-nowrap">{r.batch || '—'}</td>
-                    <td className="px-2.5 py-2 font-mono whitespace-nowrap">
-                      {r.newBatch ? <span className="text-amber-300">{r.newBatch}</span> : null}
+                    <td className={`px-2.5 py-2 font-mono whitespace-nowrap ${r.newBatch ? 'text-amber-300' : 'text-dark-500'}`}>
+                      {r.newBatch || JV_NA}
                     </td>
                     <td className={`px-2.5 py-2 text-right font-mono tabular-nums whitespace-nowrap ${r.flags.qty ? 'text-amber-300 font-semibold' : 'text-white'}`}>
                       {formatQty(r.qty)}
                     </td>
                     <td className="px-2.5 py-2 font-mono text-dark-300 whitespace-nowrap">{r.location || '—'}</td>
-                    <td className="px-2.5 py-2 font-mono whitespace-nowrap">
-                      {r.newLocation ? <span className="text-amber-300">{r.newLocation}</span> : null}
+                    <td className={`px-2.5 py-2 font-mono whitespace-nowrap ${r.newLocation ? 'text-amber-300' : 'text-dark-500'}`}>
+                      {r.newLocation || JV_NA}
                     </td>
                   </tr>
                 ))}
@@ -218,11 +218,11 @@ export function Jv() {
           <p className="label-xs">Rule</p>
           <p className="text-[10.5px] text-dark-400 flex items-start gap-1.5 leading-relaxed">
             <Barcode size={11} className="mt-0.5 shrink-0 text-amber-300" />
-            Batch change hua to <span className="text-dark-200">New Batch</span> column bharta hai, warna khali.
+            Batch change hua to <span className="text-dark-200">New Batch</span> me naya batch, warna <span className="text-dark-200">NA</span>.
           </p>
           <p className="text-[10.5px] text-dark-400 flex items-start gap-1.5 leading-relaxed">
             <MapPin size={11} className="mt-0.5 shrink-0 text-amber-300" />
-            Sirf godown change hua to <span className="text-dark-200">New Location</span> bharta hai.
+            Sirf godown change hua to <span className="text-dark-200">New Location</span> me naya godown, warna <span className="text-dark-200">NA</span>.
           </p>
           <p className="text-[10.5px] text-dark-400 flex items-start gap-1.5 leading-relaxed">
             <CheckCheck size={11} className="mt-0.5 shrink-0 text-primary-300" />

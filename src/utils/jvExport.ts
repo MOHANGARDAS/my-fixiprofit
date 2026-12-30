@@ -1,11 +1,22 @@
 import { saveAs } from 'file-saver';
 import { jvOfCheck } from '@/database/db';
 import type { BatchCheck } from '@/types';
+import { toDmy } from '@/utils/dateUtils';
 
-/** JV register column layout (exactly as the shop floor needs it):
- *  Date | Code | Batch (Tally) | New Batch (only if changed) | Qty | Location (Tally) | New Location (only if changed)
+/** JV register layout: Date | Code | Batch | New Batch | Qty | Location | New Location
+ *  Change na ho to `NA` — register me khaali cell nahi.
  */
 export const JV_HEADERS = ['Date', 'Code', 'Batch', 'New Batch', 'Qty', 'Location', 'New Location'];
+export const JV_NA = 'NA';
+
+/** Tally naam se item code: pehla token jo code jaisa ho ("AL-13 Acrylic Sheet..." -> "AL-13").
+ *  Sirf-digit token (jaise "5 LTR ...") code nahi maana jaata. */
+export function itemCode(name: string): string {
+  const trimmed = name.trim();
+  const first = trimmed.split(/\s+/)[0] ?? '';
+  const codeLike = /[a-z]/i.test(first) && /\d/.test(first) && first.length <= 24;
+  return codeLike && trimmed.includes(' ') ? first : trimmed;
+}
 
 type JvCell = string | number;
 
@@ -26,8 +37,8 @@ export function buildJvRows(checks: BatchCheck[]): JvRow[] {
   return checks.map(c => {
     const j = jvOfCheck(c);
     return {
-      date: j.date,
-      code: j.code,
+      date: toDmy(j.date),
+      code: itemCode(j.code),
       batch: j.batch,
       newBatch: j.batchChanged ? j.newBatch : '',
       qty: j.qty,
@@ -40,7 +51,7 @@ export function buildJvRows(checks: BatchCheck[]): JvRow[] {
 }
 
 function jvRowToCells(r: JvRow): JvCell[] {
-  return [r.date, r.code, r.batch, r.newBatch, r.qty, r.location, r.newLocation];
+  return [r.date, r.code, r.batch, r.newBatch || JV_NA, r.qty, r.location, r.newLocation || JV_NA];
 }
 
 const csvEscape = (v: JvCell) => {
@@ -73,8 +84,7 @@ export async function downloadJvExcel(rows: JvRow[], fileName = 'Stock Verify JV
 
   for (const r of rows) {
     const cells = jvRowToCells(r);
-    const row = ws.addRow(cells);
-    row.getCell(5).numFmt = '#,##0.00';
+    ws.addRow(cells);
   }
 
   const buf = await wb.xlsx.writeBuffer();
