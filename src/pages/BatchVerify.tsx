@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
   ArrowLeft, Barcode, MapPin, Check, CheckCheck, Pencil, X, Undo2,
@@ -11,6 +11,7 @@ import { verifyService } from '@/database/db';
 import { balanceOf } from '@/utils/verifyMath';
 import { formatQty, formatDateTime } from '@/utils/dateUtils';
 import { EmptyState } from '@/components/ui';
+import { hitTokens } from '@/utils/search';
 import type { BatchCheck, StockBatch } from '@/types';
 
 type EditState = { batch: string; location: string; qty: string };
@@ -59,6 +60,21 @@ export function BatchVerify() {
   const batches = useItemBatches(itemId);
   const checks = useItemChecks(itemId);
 
+  // batch search se aaya ho to usi line par pahuncho (?b=MR-061&loc=W1-D9)
+  const [sp] = useSearchParams();
+  const focusBatch = sp.get('b') ?? '';
+  const focusLoc = sp.get('loc') ?? '';
+  const focusId = useMemo(() => {
+    if (!focusBatch) return null;
+    const hit = batches.find(b => b.batch === focusBatch && (!focusLoc || b.location === focusLoc));
+    return hit?.id ?? null;
+  }, [batches, focusBatch, focusLoc]);
+
+  useEffect(() => {
+    if (focusId == null) return;
+    document.getElementById(`line-${focusId}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }, [focusId]);
+
   const [filter, setFilter] = useState('');
   const [editing, setEditing] = useState<number | null>(null); // StockBatch.id
   const [draft, setDraft] = useState<EditState>({ batch: '', location: '', qty: '' });
@@ -79,13 +95,10 @@ export function BatchVerify() {
     [checks]
   );
 
-  const rows = useMemo(() => {
-    const q = filter.trim().toLowerCase();
-    if (!q) return batches;
-    return batches.filter(
-      b => b.batch.toLowerCase().includes(q) || b.location.toLowerCase().includes(q)
-    );
-  }, [batches, filter]);
+  const rows = useMemo(
+    () => (filter.trim() ? batches.filter(b => hitTokens([b.batch, b.location], filter)) : batches),
+    [batches, filter]
+  );
 
   /** Overall Tally vs physical — sirf batch lines se banta hai */
   const balance = useMemo(() => balanceOf(item?.systemQty ?? 0, checks), [item?.systemQty, checks]);
@@ -257,6 +270,11 @@ export function BatchVerify() {
 
             <div className="flex flex-wrap items-center gap-1.5 mt-2.5">
               <span className="chip chip-muted"><Layers size={10} /> {batches.length} batches</span>
+              {focusBatch && (
+                <span className="chip chip-info !px-1.5">
+                  <Barcode size={9} /> <span className="font-mono">{focusBatch}</span>
+                </span>
+              )}
               {newLines.length > 0 && <span className="chip chip-info">+{newLines.length} extra</span>}
               <span className="chip chip-muted"><MapPin size={10} /> {stats.locations} godowns</span>
               <span className="chip chip-accent"><Check size={10} /> {stats.matched} matched</span>
@@ -337,7 +355,10 @@ export function BatchVerify() {
               return (
                 <div
                   key={b.id}
-                  className={`rounded-xl border transition-colors duration-200 overflow-hidden ${rowTone(changed, matched)}`}
+                  id={`line-${b.id}`}
+                  className={`rounded-xl border transition-colors duration-200 overflow-hidden ${rowTone(changed, matched)} ${
+                    focusId === b.id ? 'ring-2 ring-primary-500/60' : ''
+                  }`}
                 >
                   <div className="flex items-center gap-2.5 px-3 py-2.5">
                     <span className={`w-8 h-8 rounded-lg grid place-items-center border shrink-0 ${iconTone(changed, matched)}`}>
@@ -365,9 +386,6 @@ export function BatchVerify() {
                           <span className="chip chip-warn !py-0 !px-1.5">
                             → <span className="font-mono">{c.newLocation}</span>
                           </span>
-                        )}
-                        {b.rate != null && (
-                          <span className="text-[10px] text-dark-500 font-mono">@₹{formatQty(b.rate)}</span>
                         )}
                       </div>
                     </div>

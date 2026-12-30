@@ -77,7 +77,7 @@ export function Home() {
             </span>
             <div>
               <p className="text-[15px] font-bold text-white tracking-[-0.01em]">Batch-wise verification</p>
-              <p className="text-2xs text-dark-400 mt-0.5">Code daalein → item khulega → har batch OK / change</p>
+              <p className="text-2xs text-dark-400 mt-0.5">Code / batch / godown daalein → item khulega</p>
             </div>
           </div>
 
@@ -88,7 +88,7 @@ export function Home() {
                 value={q}
                 onChange={e => setQ(e.target.value)}
                 onKeyDown={e => e.key === 'Enter' && goSearch()}
-                placeholder="Item code / batch / godown"
+                placeholder="Item code / batch code / godown"
                 className="input-field pl-10 h-12 text-[15px]"
               />
             </div>

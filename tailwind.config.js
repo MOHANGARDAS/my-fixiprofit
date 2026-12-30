@@ -27,6 +27,9 @@ export default {
         sans: ['"Plus Jakarta Sans Variable"', 'Inter', 'system-ui', '-apple-system', 'sans-serif'],
         mono: ['"JetBrains Mono Variable"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
       },
+      boxShadow: {
+        glow: '0 10px 30px -12px rgba(16,185,129,0.45)',
+      },
       fontSize: {
         '2xs': ['0.6875rem', { lineHeight: '1rem', letterSpacing: '0.04em' }],
       },
